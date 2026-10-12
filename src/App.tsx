@@ -1,5 +1,5 @@
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
   BrowserRouter,
   Link,
@@ -9,6 +9,14 @@ import {
   useSearchParams,
 } from 'react-router-dom'
 import './App.css'
+
+
+import {
+  fetchPublicProductById,
+  fetchPublicProducts,
+  getProductImageUrl,
+  type CatalogProduct,
+} from './lib/catalog'
 
 type SocialType = 'instagram' | 'facebook' | 'whatsapp'
 
@@ -255,26 +263,56 @@ function ProfilePage() {
   )
 }
 
-const placeholderProducts = [
-  {
-    id: 'produk-01',
-    title: 'Produk Batik 01',
-    category: 'Kategori produk',
-  },
-  {
-    id: 'produk-02',
-    title: 'Produk Batik 02',
-    category: 'Kategori produk',
-  },
-  {
-    id: 'produk-03',
-    title: 'Produk Batik 03',
-    category: 'Kategori produk',
-  },
-]
+
+function formatRupiah(value: number) {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(value)
+}
 
 function CatalogPage({ bestSeller = false }: { bestSeller?: boolean }) {
-  const products = placeholderProducts
+  const [products, setProducts] = useState<CatalogProduct[]>([])
+  const [loading, setLoading] = useState(!bestSeller)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+
+    if (bestSeller) {
+      setProducts([])
+      setError(null)
+      setLoading(false)
+
+      return () => {
+        cancelled = true
+      }
+    }
+
+    setLoading(true)
+    setError(null)
+
+    fetchPublicProducts()
+      .then(({ products, error }) => {
+        if (cancelled) return
+
+        setProducts(products)
+        setError(error)
+        setLoading(false)
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return
+
+        console.error('Gagal memuat katalog:', err)
+        setError('Katalog belum dapat dimuat.')
+        setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [bestSeller])
 
   return (
     <PageLayout>
@@ -282,44 +320,167 @@ function CatalogPage({ bestSeller = false }: { bestSeller?: boolean }) {
         <p className="eyebrow">
           {bestSeller ? 'KOLEKSI TERLARIS' : 'KOLEKSI ONONAN BATIK'}
         </p>
-        <h1>{bestSeller ? 'Pilihan best seller.' : 'Temukan batik pilihan Anda.'}</h1>
+
+        <h1>
+          {bestSeller
+            ? 'Pilihan favorit pelanggan.'
+            : 'Temukan batik pilihan Anda.'}
+        </h1>
+
         <p>
           {bestSeller
-            ? 'Produk terlaris akan dihitung dari transaksi yang valid dan telah dibayar.'
-            : 'Katalog akan menampilkan foto, kategori, motif, varian, harga, dan stok produk.'}
+            ? 'Koleksi terlaris akan ditampilkan berdasarkan transaksi yang valid.'
+            : 'Jelajahi koleksi batik berdasarkan kategori, motif, harga, dan ketersediaan produk.'}
         </p>
       </section>
 
-      <div className="catalog-notice">
-        Ini masih kerangka tampilan. Data asli dan stok akan dihubungkan ke
-        Supabase setelah tahap desain selesai.
-      </div>
+      {bestSeller ? (
+        <section className="catalog-state" role="status">
+          <h2>Koleksi best seller sedang dipersiapkan.</h2>
+          <p>
+            Produk terlaris akan ditampilkan setelah sistem transaksi
+            selesai dibuat dan memiliki data penjualan yang valid.
+          </p>
+        </section>
+      ) : loading ? (
+        <section className="catalog-state" role="status">
+          <h2>Memuat koleksi batik...</h2>
+          <p>Sedang mengambil data produk dari database.</p>
+        </section>
+      ) : error ? (
+        <section className="catalog-state" role="alert">
+          <h2>Katalog belum dapat dimuat.</h2>
+          <p>{error}</p>
+          <button
+            className="button button-primary"
+            onClick={() => window.location.reload()}
+          >
+            Coba Lagi
+          </button>
+        </section>
+      ) : products.length === 0 ? (
+        <section className="catalog-state" role="status">
+          <h2>Koleksi sedang dipersiapkan.</h2>
+          <p>
+            Produk resmi Ononan Batik belum tersedia. Setelah data produk
+            ditambahkan ke database, produk akan ditampilkan di sini.
+          </p>
+        </section>
+      ) : (
+        <section className="product-grid">
+          {products.map((product) => {
+            const variants = product.variants.filter(
+              (variant) => variant.is_active,
+            )
 
-      <section className="product-grid">
-        {products.map((product, index) => (
-          <article className="product-card" key={product.id}>
-            <div className="product-placeholder">
-              <span>FOTO PRODUK</span>
-              <small>Gambar batik akan ditambahkan</small>
-              {bestSeller && index === 0 && (
-                <span className="best-seller-label">BEST SELLER</span>
-              )}
-            </div>
+            const prices = variants
+              .map((variant) => Number(variant.price))
+              .filter(Number.isFinite)
 
-            <div className="product-info">
-              <span className="product-category">{product.category}</span>
-              <h2>{product.title}</h2>
-              <p>Informasi produk akan diisi dari data toko.</p>
-              <Link
-                className="button button-primary product-button"
-                to={`/pesan?produk=${product.id}`}
-              >
-                Pesan Sekarang <span aria-hidden="true">→</span>
-              </Link>
-            </div>
-          </article>
-        ))}
-      </section>
+            const minPrice =
+              prices.length > 0 ? Math.min(...prices) : null
+
+            const maxPrice =
+              prices.length > 0 ? Math.max(...prices) : null
+
+            const stock = variants.reduce(
+              (total, variant) => total + variant.stock_quantity,
+              0,
+            )
+
+            const lowStock = variants.some(
+              (variant) =>
+                variant.stock_quantity > 0 &&
+                variant.stock_quantity <= variant.low_stock_threshold,
+            )
+
+            const images = [...product.images].sort(
+              (a, b) =>
+                Number(b.is_primary) - Number(a.is_primary) ||
+                a.sort_order - b.sort_order,
+            )
+
+            const mainImage = images[0]
+            const canOrder = variants.length > 0 && stock > 0
+
+            const priceLabel =
+              minPrice === null || maxPrice === null
+                ? 'Harga belum tersedia'
+                : minPrice === maxPrice
+                  ? formatRupiah(minPrice)
+                  : `${formatRupiah(minPrice)} – ${formatRupiah(maxPrice)}`
+
+            return (
+              <article className="product-card" key={product.id}>
+                <div className="product-photo">
+                  {mainImage ? (
+                    <img
+                      src={getProductImageUrl(mainImage.storage_path)}
+                      alt={mainImage.alt_text || product.name}
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="product-photo-placeholder">
+                      <span>ONONAN BATIK</span>
+                      <small>Foto produk belum tersedia</small>
+                    </div>
+                  )}
+
+                  {product.is_featured && (
+                    <span className="best-seller-label">
+                      PRODUK UNGGULAN
+                    </span>
+                  )}
+                </div>
+
+                <div className="product-info">
+                  <span className="product-category">
+                    {product.category?.name || 'Koleksi Batik'}
+                  </span>
+
+                  <h2>{product.name}</h2>
+
+                  <p>
+                    {product.description ||
+                      'Informasi produk akan diperbarui oleh admin.'}
+                  </p>
+
+                  <p className="product-price">{priceLabel}</p>
+
+                  <span
+                    className={`product-stock ${
+                      !canOrder
+                        ? 'stock-out'
+                        : lowStock
+                          ? 'stock-low'
+                          : 'stock-normal'
+                    }`}
+                  >
+                    {!canOrder
+                      ? 'Stok habis'
+                      : lowStock
+                        ? 'Stok terbatas'
+                        : 'Tersedia'}
+                  </span>
+
+                  {canOrder ? (
+                    <Link
+                      className="button button-primary product-button"
+                      to={`/pesan?produk=${encodeURIComponent(product.id)}`}
+                    >
+                      Pesan Sekarang <span aria-hidden="true">→</span>
+                    </Link>
+                  ) : (
+                    <button className="button product-button" disabled>
+                      Belum Bisa Dipesan
+                    </button>
+                  )}
+                </div>
+              </article>
+            )
+          })}
+        </section>
+      )}
     </PageLayout>
   )
 }
@@ -327,9 +488,65 @@ function CatalogPage({ bestSeller = false }: { bestSeller?: boolean }) {
 function OrderPage() {
   const [searchParams] = useSearchParams()
   const productId = searchParams.get('produk')
-  const selectedProduct = placeholderProducts.find(
-    (product) => product.id === productId,
-  )
+
+  const [product, setProduct] = useState<CatalogProduct | null>(null)
+  const [loading, setLoading] = useState(Boolean(productId))
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+
+    if (!productId) {
+      setProduct(null)
+      setError(null)
+      setLoading(false)
+
+      return () => {
+        cancelled = true
+      }
+    }
+
+    setLoading(true)
+    setError(null)
+
+    fetchPublicProductById(productId)
+      .then(({ product, error }) => {
+        if (cancelled) return
+
+        setProduct(product)
+        setError(error)
+        setLoading(false)
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return
+
+        console.error('Gagal memuat produk:', err)
+        setError('Produk belum dapat dimuat.')
+        setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [productId])
+
+  const variants = product?.variants.filter(
+    (variant) => variant.is_active,
+  ) ?? []
+
+  const prices = variants
+    .map((variant) => Number(variant.price))
+    .filter(Number.isFinite)
+
+  const minPrice = prices.length > 0 ? Math.min(...prices) : null
+  const maxPrice = prices.length > 0 ? Math.max(...prices) : null
+
+  const priceLabel =
+    minPrice === null || maxPrice === null
+      ? 'Harga belum tersedia'
+      : minPrice === maxPrice
+        ? formatRupiah(minPrice)
+        : `${formatRupiah(minPrice)} – ${formatRupiah(maxPrice)}`
 
   return (
     <PageLayout>
@@ -337,27 +554,40 @@ function OrderPage() {
         <p className="eyebrow">PEMESANAN</p>
         <h1>Pesan batik pilihan Anda.</h1>
         <p>
-          Proses checkout akan terhubung dengan database setelah validasi
-          harga, stok, dan aturan pembayaran selesai disiapkan.
+          Produk yang dipilih dari katalog akan ditampilkan di sini.
         </p>
       </section>
 
       <section className="information-panel order-panel">
-        <span className="panel-kicker">FORM PEMESANAN</span>
-        <h2>
-          {selectedProduct
-            ? `Pilihan Anda: ${selectedProduct.title}`
-            : 'Mulai dengan memilih produk.'}
-        </h2>
-        <p>
-          {selectedProduct
-            ? 'Produk ini akan otomatis dipilih pada alur checkout ketika fitur pemesanan diaktifkan.'
-            : 'Pilih produk dari katalog agar produk pilihan bisa diteruskan ke halaman pemesanan.'}
-        </p>
-        <div className="notice-box">
-          Pemesanan belum aktif dan tidak ada transaksi yang dikirim atau
-          disimpan pada tahap ini.
-        </div>
+        <span className="panel-kicker">PRODUK PILIHAN</span>
+
+        {loading ? (
+          <p>Memuat informasi produk...</p>
+        ) : error ? (
+          <p role="alert">{error}</p>
+        ) : product ? (
+          <>
+            <h2>{product.name}</h2>
+            <p>
+              Kategori: {product.category?.name || 'Belum ditentukan'}
+            </p>
+            <p>Harga: {priceLabel}</p>
+            <p>Jumlah varian aktif: {variants.length}</p>
+
+            <div className="notice-box">
+              Informasi produk sudah dibaca dari database. Form checkout
+              belum diaktifkan, jadi belum ada transaksi yang dibuat.
+            </div>
+          </>
+        ) : (
+          <>
+            <h2>Mulai dengan memilih produk.</h2>
+            <p>
+              Buka katalog dan tekan Pesan Sekarang pada produk pilihanmu.
+            </p>
+          </>
+        )}
+
         <Link className="button button-primary" to="/katalog">
           Buka Katalog <span aria-hidden="true">→</span>
         </Link>
@@ -365,6 +595,7 @@ function OrderPage() {
     </PageLayout>
   )
 }
+
 
 function NotFoundPage() {
   return (
