@@ -1,0 +1,1166 @@
+
+import { getProductImageUrl } from '../../lib/catalog'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { supabase } from '../../lib/supabaseClient'
+import './Admin.css'
+
+type Category = {
+  id: string
+  name: string
+  slug: string
+  is_active: boolean
+  sort_order: number
+}
+
+type ProductVariant = {
+  id: string
+  product_id: string
+  variant_name: string
+  sku: string | null
+  price: number | string
+  stock_quantity: number
+  low_stock_threshold: number
+  is_active: boolean
+}
+
+
+type ProductImage = {
+  id: string
+  product_id: string
+  storage_path: string
+  alt_text: string | null
+  is_primary: boolean
+  sort_order: number
+}
+
+type Product = {
+  id: string
+  name: string
+  slug: string
+  description: string | null
+  category_id: string | null
+  is_active: boolean
+  is_featured: boolean
+  images: ProductImage[]
+  variants: ProductVariant[]
+}
+
+type StockMovement = {
+  id: string
+  product_name_snapshot: string
+  variant_name_snapshot: string | null
+  movement_type: 'restock' | 'sale' | 'cancellation_return' | 'adjustment'
+  quantity_change: number
+  note: string | null
+  created_at: string
+}
+
+
+function slugify(value: string) {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+}
+
+function formatRupiah(value: number) {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(value)
+}
+
+export default function AdminProductsStockPage() {
+  const navigate = useNavigate()
+
+  const [loading, setLoading] = useState(true)
+  const [categories, setCategories] = useState<Category[]>([])
+  const [products, setProducts] = useState<Product[]>([])
+  
+const [stockMovements, setStockMovements] =
+  useState<StockMovement[]>([])
+  
+const [photoTarget, setPhotoTarget] = useState<Product | null>(null)
+const [photoFile, setPhotoFile] = useState<File | null>(null)
+const [photoAlt, setPhotoAlt] = useState('')
+const [savingPhoto, setSavingPhoto] = useState(false)
+
+const [historyError, setHistoryError] = useState('')
+
+  const [pageError, setPageError] = useState('')
+  const [message, setMessage] = useState('')
+
+  const [categoryName, setCategoryName] = useState('')
+  const [savingCategory, setSavingCategory] = useState(false)
+
+  const [productName, setProductName] = useState('')
+  const [categoryId, setCategoryId] = useState('')
+  const [description, setDescription] = useState('')
+  const [variantName, setVariantName] = useState('Default')
+  const [sku, setSku] = useState('')
+  const [price, setPrice] = useState('')
+  const [initialStock, setInitialStock] = useState('0')
+  const [minimumStock, setMinimumStock] = useState('5')
+  const [savingProduct, setSavingProduct] = useState(false)
+
+  const [restockTarget, setRestockTarget] =
+    useState<ProductVariant | null>(null)
+  const [restockQuantity, setRestockQuantity] = useState('1')
+  const [restockNote, setRestockNote] = useState('')
+  const [savingRestock, setSavingRestock] = useState(false)
+
+  const [reloadKey, setReloadKey] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadData() {
+      setLoading(true)
+      setPageError('')
+
+      try {
+        const {
+          data: { session },
+          error: sessionError,
+        } = await supabase.auth.getSession()
+
+        if (!session || sessionError) {
+          navigate('/admin/login', { replace: true })
+          return
+        }
+
+        const { data: profile, error: profileError } = await supabase
+          .from('admin_profiles')
+          .select('role, is_active')
+          .eq('user_id', session.user.id)
+          .maybeSingle()
+
+        if (
+          profileError ||
+          !profile ||
+          !profile.is_active ||
+          !['owner', 'admin'].includes(profile.role)
+        ) {
+          await supabase.auth.signOut()
+          navigate('/admin/login', { replace: true })
+          return
+        }
+
+        const [categoryResult,productResult,variantResult,imageResult,
+        ] = await Promise.all([
+            supabase
+              .from('categories')
+              .select('id, name, slug, is_active, sort_order')
+              .order('sort_order')
+              .order('name'),
+
+            supabase
+              .from('products')
+              .select(
+                'id, name, slug, description, category_id, is_active, is_featured',
+              )
+              .order('created_at', { ascending: false }),
+
+            supabase
+              .from('product_variants')
+              .select(
+                'id, product_id, variant_name, sku, price, stock_quantity, low_stock_threshold, is_active',
+              )
+              .order('created_at'),
+
+            
+        supabase
+            .from('product_images')
+            .select(
+                'id, product_id, storage_path, alt_text, is_primary, sort_order',
+            )
+            .order('sort_order'),
+          ])
+
+        if (cancelled) return
+
+        const queryError =
+        categoryResult.error ||
+        productResult.error ||
+        variantResult.error ||
+        imageResult.error
+
+        if (queryError) {
+          setPageError(
+            `Data belum dapat dimuat: ${queryError.message}`,
+          )
+          return
+        }
+
+        const allVariants =
+          (variantResult.data ?? []) as ProductVariant[]
+
+        const allProducts = (productResult.data ?? []) as Omit<
+            Product,
+            'variants' | 'images'
+            >[]
+
+        setCategories((categoryResult.data ?? []) as Category[])
+        const allImages = (imageResult.data ?? []) as ProductImage[]
+        setProducts(
+  allProducts.map((product) => ({
+    ...product,
+    variants: allVariants.filter(
+      (variant) => variant.product_id === product.id,
+    ),
+    images: allImages.filter(
+      (image) => image.product_id === product.id,
+    ),
+  })),
+)
+        
+const {
+  data: movementData,
+  error: movementError,
+} = await supabase
+  .from('stock_movements')
+  .select(
+    'id, product_name_snapshot, variant_name_snapshot, movement_type, quantity_change, note, created_at',
+  )
+  .order('created_at', { ascending: false })
+  .limit(50)
+
+if (cancelled) return
+
+if (movementError) {
+  setHistoryError('Riwayat stok belum dapat dimuat.')
+  console.error('Gagal memuat riwayat stok:', movementError)
+} else {
+  setStockMovements((movementData ?? []) as StockMovement[])
+  setHistoryError('')
+}
+
+      } catch (error) {
+        if (!cancelled) {
+          console.error('Gagal memuat produk dan stok:', error)
+          setPageError(
+            'Gagal menghubungi database. Silakan coba kembali.',
+          )
+        }
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+
+    void loadData()
+
+    return () => {
+      cancelled = true
+    }
+  }, [navigate, reloadKey])
+
+  async function handleAddCategory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setMessage('')
+    setPageError('')
+
+    const name = categoryName.trim()
+    if (!name) return
+
+    setSavingCategory(true)
+
+    try {
+      const { error } = await supabase.from('categories').insert({
+        name,
+        slug: slugify(name),
+        is_active: true,
+        sort_order: 0,
+      })
+
+      if (error) {
+        setPageError(
+          `Kategori belum berhasil disimpan: ${error.message}`,
+        )
+        return
+      }
+
+      setCategoryName('')
+      setMessage(`Kategori "${name}" berhasil ditambahkan.`)
+      setReloadKey((key) => key + 1)
+    } finally {
+      setSavingCategory(false)
+    }
+  }
+
+  async function handleAddProduct(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setMessage('')
+    setPageError('')
+
+    const numericPrice = Number(price)
+    const stock = Number(initialStock)
+    const threshold = Number(minimumStock)
+    const name = productName.trim()
+    const variant = variantName.trim() || 'Default'
+
+    if (
+      !name ||
+      !slugify(name) ||
+      price.trim() === '' ||
+      !Number.isFinite(numericPrice) ||
+      numericPrice < 0 ||
+      !Number.isInteger(stock) ||
+      stock < 0 ||
+      !Number.isInteger(threshold) ||
+      threshold < 0
+    ) {
+      setPageError(
+        'Periksa nama produk, harga, stok awal, dan batas minimum stok.',
+      )
+      return
+    }
+
+    setSavingProduct(true)
+
+    try {
+      const { data: newProduct, error: productError } = await supabase
+        .from('products')
+        .insert({
+          name,
+          slug: slugify(name),
+          category_id: categoryId || null,
+          description: description.trim() || null,
+          is_active: true,
+          is_featured: false,
+        })
+        .select('id')
+        .single()
+
+      if (productError || !newProduct) {
+        setPageError(
+          `Produk belum berhasil dibuat: ${
+            productError?.message ?? 'ID produk tidak ditemukan.'
+          }`,
+        )
+        return
+      }
+
+      const { data: newVariant, error: variantError } = await supabase
+        .from('product_variants')
+        .insert({
+          product_id: newProduct.id,
+          variant_name: variant,
+          sku: sku.trim() || null,
+          price: numericPrice,
+          low_stock_threshold: threshold,
+          is_active: true,
+        })
+        .select('id')
+        .single()
+
+      if (variantError || !newVariant) {
+        await supabase
+          .from('products')
+          .delete()
+          .eq('id', newProduct.id)
+
+        setPageError(
+          `Varian produk gagal dibuat: ${
+            variantError?.message ?? 'ID varian tidak ditemukan.'
+          }`,
+        )
+        return
+      }
+
+      if (stock > 0) {
+        const { error: stockError } = await supabase.rpc(
+          'restock_variant',
+          {
+            p_variant_id: newVariant.id,
+            p_quantity: stock,
+            p_note: 'Stok awal saat produk dibuat',
+          },
+        )
+
+        if (stockError) {
+          setPageError(
+            `Produk berhasil dibuat, tetapi stok awal belum masuk: ${stockError.message}. Gunakan menu restock setelah daftar diperbarui.`,
+          )
+          setReloadKey((key) => key + 1)
+          return
+        }
+      }
+
+      setProductName('')
+      setCategoryId('')
+      setDescription('')
+      setVariantName('Default')
+      setSku('')
+      setPrice('')
+      setInitialStock('0')
+      setMinimumStock('5')
+
+      setMessage(`Produk "${name}" berhasil ditambahkan.`)
+      setReloadKey((key) => key + 1)
+    } catch (error) {
+      console.error('Gagal membuat produk:', error)
+      setPageError(
+        'Produk belum berhasil dibuat. Periksa koneksi dan izin database.',
+      )
+    } finally {
+      setSavingProduct(false)
+    }
+  }
+
+  async function handleRestock(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!restockTarget) return
+
+    setMessage('')
+    setPageError('')
+
+    const quantity = Number(restockQuantity)
+
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      setPageError('Jumlah restock harus berupa bilangan bulat lebih dari 0.')
+      return
+    }
+
+    setSavingRestock(true)
+
+    try {
+      const { data, error } = await supabase.rpc('restock_variant', {
+        p_variant_id: restockTarget.id,
+        p_quantity: quantity,
+        p_note: restockNote.trim() || null,
+      })
+
+      if (error) {
+        setPageError(`Restock gagal: ${error.message}`)
+        return
+      }
+
+      setMessage(
+        `Restock berhasil. Stok baru untuk "${restockTarget.variant_name}": ${data}.`,
+      )
+      setRestockTarget(null)
+      setRestockQuantity('1')
+      setRestockNote('')
+      setReloadKey((key) => key + 1)
+    } catch (error) {
+      console.error('Restock gagal:', error)
+      setPageError('Restock gagal. Silakan periksa koneksi dan coba lagi.')
+    } finally {
+      setSavingRestock(false)
+    }
+  }
+
+  
+async function handlePhotoUpload(
+  event: FormEvent<HTMLFormElement>,
+) {
+  event.preventDefault()
+
+  if (!photoTarget || !photoFile) {
+    setPageError('Pilih foto yang akan diunggah.')
+    return
+  }
+
+  const allowedTypes = [
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+  ]
+
+  if (!allowedTypes.includes(photoFile.type)) {
+    setPageError('Format foto harus JPEG, PNG, atau WebP.')
+    return
+  }
+
+  if (photoFile.size > 5 * 1024 * 1024) {
+    setPageError('Ukuran foto maksimal 5 MB.')
+    return
+  }
+
+  setSavingPhoto(true)
+  setPageError('')
+  setMessage('')
+
+  let storagePath: string | null = null
+
+  try {
+    const extension =
+      photoFile.type === 'image/jpeg'
+        ? 'jpg'
+        : photoFile.type === 'image/png'
+          ? 'png'
+          : 'webp'
+
+    storagePath =
+      `${photoTarget.id}/${crypto.randomUUID()}.${extension}`
+
+    const { error: uploadError } = await supabase.storage
+      .from('product-images')
+      .upload(storagePath, photoFile, {
+        contentType: photoFile.type,
+        upsert: false,
+      })
+
+    if (uploadError) {
+      setPageError(`Upload foto gagal: ${uploadError.message}`)
+      return
+    }
+
+    const { data: existingImages, error: existingError } =
+      await supabase
+        .from('product_images')
+        .select('id, sort_order')
+        .eq('product_id', photoTarget.id)
+        .order('sort_order', { ascending: false })
+        .limit(1)
+
+    if (existingError) {
+      await supabase.storage
+        .from('product-images')
+        .remove([storagePath])
+
+      storagePath = null
+      setPageError(
+        `Gagal memeriksa foto produk: ${existingError.message}`,
+      )
+      return
+    }
+
+    const isFirstImage = !existingImages?.length
+    const nextSortOrder = isFirstImage
+      ? 0
+      : Number(existingImages[0].sort_order) + 1
+
+    const { error: insertError } = await supabase
+      .from('product_images')
+      .insert({
+        product_id: photoTarget.id,
+        storage_path: storagePath,
+        alt_text: photoAlt.trim() || photoTarget.name,
+        is_primary: isFirstImage,
+        sort_order: nextSortOrder,
+      })
+
+    if (insertError) {
+      await supabase.storage
+        .from('product-images')
+        .remove([storagePath])
+
+      storagePath = null
+      setPageError(
+        `Foto terunggah, tetapi pencatatan gagal: ${insertError.message}`,
+      )
+      return
+    }
+
+    setMessage(`Foto untuk "${photoTarget.name}" berhasil diunggah.`)
+    setPhotoTarget(null)
+    setPhotoFile(null)
+    setPhotoAlt('')
+    setReloadKey((key) => key + 1)
+  } catch (error) {
+    console.error('Upload foto gagal:', error)
+    setPageError('Upload foto gagal. Silakan coba kembali.')
+  } finally {
+    setSavingPhoto(false)
+  }
+}
+
+
+  async function handleLogout() {
+    const { error } = await supabase.auth.signOut()
+
+    if (error) {
+      setPageError('Gagal keluar. Silakan coba kembali.')
+      return
+    }
+
+    navigate('/admin/login', { replace: true })
+  }
+
+  return (
+    <main className="admin-shell">
+      <aside className="admin-sidebar">
+        <Link to="/admin/dashboard" className="admin-sidebar-brand">
+          <span className="admin-logo-placeholder">LOGO</span>
+          <span>
+            ONONAN
+            <strong>BATIK</strong>
+          </span>
+        </Link>
+
+        <p className="admin-sidebar-caption">MENU UTAMA</p>
+
+        <nav className="admin-sidebar-nav" aria-label="Navigasi admin">
+          <button
+            className="admin-nav-item"
+            onClick={() => navigate('/admin/dashboard')}
+          >
+            <span>▦</span> Dashboard
+          </button>
+          <button
+            className="admin-nav-item"
+            disabled
+            title="Modul transaksi akan dibuat berikutnya"
+          >
+            <span>▤</span> Pesanan & Transaksi
+            <small className="admin-nav-soon">Nanti</small>
+          </button>
+          <button className="admin-nav-item active" aria-current="page">
+            <span>◇</span> Produk & Stok
+          </button>
+          <button
+            className="admin-nav-item"
+            disabled
+            title="Modul laporan akan dibuat berikutnya"
+          >
+            <span>▥</span> Laporan Penjualan
+            <small className="admin-nav-soon">Nanti</small>
+          </button>
+        </nav>
+
+        <button
+          className="admin-logout-button"
+          type="button"
+          onClick={handleLogout}
+        >
+          ↪ Keluar
+        </button>
+      </aside>
+
+      <section className="admin-main">
+        <header className="admin-topbar">
+          <div>
+            <p className="admin-eyebrow">MANAJEMEN TOKO</p>
+            <h1>Produk & Stok</h1>
+          </div>
+
+          
+<section className="admin-management-card">
+  <div className="admin-section-heading">
+    <div>
+      <p className="admin-eyebrow">AUDIT INVENTARIS</p>
+      <h2>Riwayat pergerakan stok</h2>
+    </div>
+    <button
+      type="button"
+      className="admin-outline-button"
+      onClick={() => setReloadKey((key) => key + 1)}
+      disabled={loading}
+    >
+      Muat ulang
+    </button>
+  </div>
+
+  {historyError ? (
+    <div className="admin-data-warning" role="alert">
+      {historyError}
+    </div>
+  ) : stockMovements.length === 0 ? (
+    <div className="admin-empty-state">
+      <h3>Belum ada riwayat stok.</h3>
+      <p>
+        Catatan akan muncul setelah admin melakukan restock atau sistem
+        mencatat perubahan stok dari transaksi yang valid.
+      </p>
+    </div>
+  ) : (
+    <div className="admin-table-scroll">
+      <table className="admin-stock-table">
+        <thead>
+          <tr>
+            <th>Waktu</th>
+            <th>Produk</th>
+            <th>Jenis perubahan</th>
+            <th>Jumlah</th>
+            <th>Catatan</th>
+          </tr>
+        </thead>
+        <tbody>
+          {stockMovements.map((movement) => {
+            const labels = {
+              restock: 'Restock',
+              sale: 'Penjualan',
+              cancellation_return: 'Pengembalian',
+              adjustment: 'Penyesuaian',
+            }
+
+            return (
+              <tr key={movement.id}>
+                <td>
+                  {new Date(movement.created_at).toLocaleString('id-ID')}
+                </td>
+                <td>
+                  <strong>{movement.product_name_snapshot}</strong>
+                  <small>
+                    {movement.variant_name_snapshot || 'Default'}
+                  </small>
+                </td>
+                <td>{labels[movement.movement_type]}</td>
+                <td
+                  className={
+                    movement.quantity_change > 0
+                      ? 'stock-change-positive'
+                      : 'stock-change-negative'
+                  }
+                >
+                  {movement.quantity_change > 0 ? '+' : ''}
+                  {movement.quantity_change}
+                </td>
+                <td>{movement.note || '—'}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )}
+</section>
+
+          <Link className="admin-back-link" to="/admin/dashboard">
+            ← Kembali ke dashboard
+          </Link>
+        </header>
+
+        {message && (
+          <div className="admin-data-success" role="status">
+            {message}
+          </div>
+        )}
+
+        {pageError && (
+          <div className="admin-data-warning" role="alert">
+            {pageError}
+          </div>
+        )}
+
+        <section className="admin-management-card">
+          <p className="admin-eyebrow">KATEGORI</p>
+          <h2>Tambah kategori produk</h2>
+          <form className="admin-inline-form" onSubmit={handleAddCategory}>
+            <label className="admin-field">
+              <span>Nama kategori</span>
+              <input
+                value={categoryName}
+                onChange={(event) => setCategoryName(event.target.value)}
+                placeholder="Contoh: Kain Batik"
+                required
+              />
+            </label>
+            <button
+              type="submit"
+              className="admin-action-button"
+              disabled={savingCategory}
+            >
+              {savingCategory ? 'Menyimpan...' : 'Tambah Kategori'}
+            </button>
+          </form>
+
+          <div className="admin-category-tags">
+            {categories.length === 0 ? (
+              <p className="admin-empty-note">
+                Belum ada kategori. Tambahkan kategori pertama di atas.
+              </p>
+            ) : (
+              categories.map((category) => (
+                <span className="admin-category-tag" key={category.id}>
+                  {category.name}
+                </span>
+              ))
+            )}
+          </div>
+        </section>
+
+        <section className="admin-management-card">
+          <p className="admin-eyebrow">KATALOG</p>
+          <h2>Tambah produk</h2>
+          <p className="admin-section-description">
+            Form ini membuat satu produk beserta satu varian awal. Varian
+            tambahan dan upload foto akan kita kembangkan pada tahap berikutnya.
+          </p>
+
+          <form className="admin-product-form" onSubmit={handleAddProduct}>
+            <label className="admin-field">
+              <span>Nama produk *</span>
+              <input
+                value={productName}
+                onChange={(event) => setProductName(event.target.value)}
+                placeholder="Nama produk batik"
+                required
+              />
+            </label>
+
+            <label className="admin-field">
+              <span>Kategori</span>
+              <select
+                value={categoryId}
+                onChange={(event) => setCategoryId(event.target.value)}
+              >
+                <option value="">Tanpa kategori</option>
+                {categories
+                  .filter((category) => category.is_active)
+                  .map((category) => (
+                    <option value={category.id} key={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+
+            <label className="admin-field">
+              <span>Nama varian / motif *</span>
+              <input
+                value={variantName}
+                onChange={(event) => setVariantName(event.target.value)}
+                placeholder="Default, Parang, ukuran..."
+                required
+              />
+            </label>
+
+            <label className="admin-field">
+              <span>SKU (opsional)</span>
+              <input
+                value={sku}
+                onChange={(event) => setSku(event.target.value)}
+                placeholder="Kode barang"
+              />
+            </label>
+
+            <label className="admin-field">
+              <span>Harga (rupiah) *</span>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={price}
+                onChange={(event) => setPrice(event.target.value)}
+                placeholder="Contoh: 150000"
+                required
+              />
+            </label>
+
+            <label className="admin-field">
+              <span>Stok awal</span>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={initialStock}
+                onChange={(event) => setInitialStock(event.target.value)}
+                required
+              />
+            </label>
+
+            <label className="admin-field">
+              <span>Batas minimum stok</span>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={minimumStock}
+                onChange={(event) => setMinimumStock(event.target.value)}
+                required
+              />
+            </label>
+
+            <label className="admin-field admin-field-full">
+              <span>Deskripsi produk</span>
+              <textarea
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                placeholder="Informasi produk (opsional)"
+                rows={3}
+              />
+            </label>
+
+            <div className="admin-field-full">
+              <button
+                className="admin-action-button"
+                type="submit"
+                disabled={savingProduct}
+              >
+                {savingProduct ? 'Menyimpan produk...' : 'Simpan Produk'}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section className="admin-management-card">
+          <div className="admin-section-heading">
+            <div>
+              <p className="admin-eyebrow">INVENTARIS</p>
+              <h2>Daftar produk dan stok</h2>
+            </div>
+            <button
+              className="admin-outline-button"
+              type="button"
+              onClick={() => setReloadKey((key) => key + 1)}
+              disabled={loading}
+            >
+              {loading ? 'Memuat...' : 'Muat ulang'}
+            </button>
+          </div>
+
+          {loading ? (
+            <p className="admin-empty-note">Memuat data produk...</p>
+          ) : products.length === 0 ? (
+            <div className="admin-empty-state">
+              <h3>Belum ada produk.</h3>
+              <p>
+                Tambahkan data produk resmi setelah kamu menerima daftar
+                produk dari pemilik Ononan Batik.
+              </p>
+            </div>
+          ) : (
+            <div className="admin-product-list">
+              {products.map((product) => {
+                const category = categories.find(
+                  (item) => item.id === product.category_id,
+                )
+
+                return (
+                  <article
+                    className="admin-inventory-product"
+                    key={product.id}
+                  >
+                    <div className="admin-inventory-heading">
+                      <div>
+                        <span className="admin-category-tag">
+                          {category?.name || 'Tanpa kategori'}
+                        </span>
+                        <h3>{product.name}</h3>
+                        <p>
+                          {product.description || 'Belum ada deskripsi'}
+                        </p>
+                      </div>
+
+                      
+<div className="admin-product-photo-section">
+  <div className="admin-product-thumbnails">
+    {product.images.map((image) => (
+      <img
+        key={image.id}
+        src={getProductImageUrl(image.storage_path)}
+        alt={image.alt_text || product.name}
+        loading="lazy"
+      />
+    ))}
+  </div>
+
+  <button
+    type="button"
+    className="admin-outline-button"
+    onClick={() => {
+      setPhotoTarget(product)
+      setPhotoFile(null)
+      setPhotoAlt(product.name)
+      setPageError('')
+      setMessage('')
+    }}
+  >
+    {product.images.length > 0 ? 'Tambah Foto' : 'Unggah Foto Produk'}
+  </button>
+</div>
+
+{photoTarget?.id === product.id && (
+  <form
+    className="admin-restock-form"
+    onSubmit={handlePhotoUpload}
+  >
+    <h4>Unggah foto — {product.name}</h4>
+
+    <label className="admin-field">
+      <span>Pilih foto (JPEG, PNG, WebP, maksimal 5 MB)</span>
+      <input
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={(event) =>
+          setPhotoFile(event.target.files?.[0] ?? null)
+        }
+        required
+      />
+    </label>
+
+    <label className="admin-field">
+      <span>Deskripsi foto</span>
+      <input
+        value={photoAlt}
+        onChange={(event) => setPhotoAlt(event.target.value)}
+        placeholder="Deskripsi singkat foto"
+      />
+    </label>
+
+    <div className="admin-form-actions">
+      <button
+        type="button"
+        className="admin-outline-button"
+        onClick={() => {
+          setPhotoTarget(null)
+          setPhotoFile(null)
+        }}
+        disabled={savingPhoto}
+      >
+        Batal
+      </button>
+
+      <button
+        type="submit"
+        className="admin-action-button"
+        disabled={savingPhoto || !photoFile}
+      >
+        {savingPhoto ? 'Mengunggah...' : 'Unggah Foto'}
+      </button>
+    </div>
+  </form>
+)}
+
+
+                      <span
+                        className={`admin-status-pill ${
+                          product.is_active ? 'normal' : 'inactive'
+                        }`}
+                      >
+                        {product.is_active ? 'Aktif' : 'Nonaktif'}
+                      </span>
+                    </div>
+
+                    {product.variants.length === 0 ? (
+                      <p className="admin-empty-note">
+                        Produk belum memiliki varian jual.
+                      </p>
+                    ) : (
+                      product.variants.map((variant) => {
+                        const stock = Number(variant.stock_quantity)
+                        const threshold = Number(
+                          variant.low_stock_threshold,
+                        )
+
+                        const status =
+                          !variant.is_active
+                            ? 'Nonaktif'
+                            : stock === 0
+                              ? 'Habis'
+                              : stock <= threshold
+                                ? 'Menipis'
+                                : 'Normal'
+
+                        return (
+                          <div
+                            className="admin-variant-row"
+                            key={variant.id}
+                          >
+                            <div className="admin-variant-main">
+                              <strong>{variant.variant_name}</strong>
+                              <span>
+                                {variant.sku || 'Tanpa SKU'} ·{' '}
+                                {formatRupiah(Number(variant.price))}
+                              </span>
+                            </div>
+
+                            <div className="admin-variant-stock">
+                              <strong>{stock}</strong>
+                              <span>stok · min. {threshold}</span>
+                            </div>
+
+                            <span
+                              className={`admin-status-pill ${
+                                status === 'Normal'
+                                  ? 'normal'
+                                  : status === 'Menipis'
+                                    ? 'low'
+                                    : 'inactive'
+                              }`}
+                            >
+                              {status}
+                            </span>
+
+                            <button
+                              type="button"
+                              className="admin-outline-button"
+                              disabled={!variant.is_active}
+                              onClick={() => {
+                                setRestockTarget(variant)
+                                setRestockQuantity('1')
+                                setRestockNote('')
+                                setMessage('')
+                                setPageError('')
+                              }}
+                            >
+                              Restock
+                            </button>
+
+                            {restockTarget?.id === variant.id && (
+                              <form
+                                className="admin-restock-form"
+                                onSubmit={handleRestock}
+                              >
+                                <h4>
+                                  Restock: {product.name} —{' '}
+                                  {variant.variant_name}
+                                </h4>
+
+                                <label className="admin-field">
+                                  <span>Jumlah tambahan *</span>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    step="1"
+                                    value={restockQuantity}
+                                    onChange={(event) =>
+                                      setRestockQuantity(event.target.value)
+                                    }
+                                    required
+                                  />
+                                </label>
+
+                                <label className="admin-field">
+                                  <span>Catatan (opsional)</span>
+                                  <input
+                                    value={restockNote}
+                                    onChange={(event) =>
+                                      setRestockNote(event.target.value)
+                                    }
+                                    placeholder="Contoh: stok baru dari pemasok"
+                                  />
+                                </label>
+
+                                <div className="admin-form-actions">
+                                  <button
+                                    type="button"
+                                    className="admin-outline-button"
+                                    onClick={() => setRestockTarget(null)}
+                                    disabled={savingRestock}
+                                  >
+                                    Batal
+                                  </button>
+                                  <button
+                                    type="submit"
+                                    className="admin-action-button"
+                                    disabled={savingRestock}
+                                  >
+                                    {savingRestock
+                                      ? 'Memproses...'
+                                      : 'Konfirmasi Restock'}
+                                  </button>
+                                </div>
+                              </form>
+                            )}
+                          </div>
+                        )
+                      })
+                    )}
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </section>
+      </section>
+    </main>
+  )
+}
