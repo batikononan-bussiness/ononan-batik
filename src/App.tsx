@@ -1,4 +1,7 @@
 
+import AdminProductsStockPage from './pages/admin/AdminProductsStockPage'
+import AdminLoginPage from './pages/admin/AdminLoginPage'
+import AdminDashboardPage from './pages/admin/AdminDashboardPage'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   BrowserRouter,
@@ -623,6 +626,9 @@ function AppRoutes() {
         element={<CatalogPage bestSeller />}
       />
       <Route path="/pesan" element={<OrderPage />} />
+      <Route path="/admin/login" element={<AdminLoginPage />} />
+<Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+<Route path="/admin/products" element={<AdminProductsStockPage />}/>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )
