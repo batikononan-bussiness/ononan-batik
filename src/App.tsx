@@ -3,7 +3,8 @@ import AdminTransactionsPage from './pages/admin/AdminTransactionsPage'
 import AdminProductsStockPage from './pages/admin/AdminProductsStockPage'
 import AdminLoginPage from './pages/admin/AdminLoginPage'
 import AdminDashboardPage from './pages/admin/AdminDashboardPage'
-import { useEffect, useState, type ReactNode } from 'react'
+import AdminOnlineOrdersPage from './pages/admin/AdminOnlineOrdersPage'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import {
   BrowserRouter,
   Link,
@@ -13,6 +14,9 @@ import {
   useSearchParams,
 } from 'react-router-dom'
 import './App.css'
+import './Checkout.css'
+import { createOnlineOrder, type CreatedOnlineOrder, type OnlinePaymentMethod } from './lib/checkout'
+import { fetchOnlineOrderStatus, submitOnlinePaymentProof, type OnlineOrderStatus } from './lib/orderTracking'
 
 
 import {
@@ -21,6 +25,59 @@ import {
   getProductImageUrl,
   type CatalogProduct,
 } from './lib/catalog'
+
+type SavedCustomerOrder = {
+  order_number: string
+  customer_access_token: string
+  created_at: string
+}
+
+const CUSTOMER_ORDERS_STORAGE_KEY = 'ononan-batik-saved-orders-v1'
+
+function readSavedCustomerOrders(): SavedCustomerOrder[] {
+  try {
+    const raw = window.localStorage.getItem(CUSTOMER_ORDERS_STORAGE_KEY)
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((item): item is SavedCustomerOrder =>
+      Boolean(
+        item &&
+        typeof item === 'object' &&
+        typeof item.order_number === 'string' &&
+        typeof item.customer_access_token === 'string' &&
+        /^[0-9a-f-]{36}$/i.test(item.customer_access_token) &&
+        typeof item.created_at === 'string',
+      ),
+    ).slice(0, 30)
+  } catch {
+    return []
+  }
+}
+
+function rememberCustomerOrder(orderNumber: string, accessToken: string, createdAt?: string) {
+  try {
+    if (!orderNumber || !/^[0-9a-f-]{36}$/i.test(accessToken)) return
+    const existing = readSavedCustomerOrders().filter((item) => item.order_number !== orderNumber)
+    const next: SavedCustomerOrder[] = [
+      { order_number: orderNumber, customer_access_token: accessToken, created_at: createdAt || new Date().toISOString() },
+      ...existing,
+    ].slice(0, 30)
+    window.localStorage.setItem(CUSTOMER_ORDERS_STORAGE_KEY, JSON.stringify(next))
+  } catch (error) {
+    // Local history is a convenience only; checkout must still succeed if browser storage is unavailable.
+    console.warn('Riwayat lokal tidak dapat disimpan di browser ini.', error)
+  }
+}
+
+function forgetCustomerOrder(orderNumber: string) {
+  try {
+    const next = readSavedCustomerOrders().filter((item) => item.order_number !== orderNumber)
+    window.localStorage.setItem(CUSTOMER_ORDERS_STORAGE_KEY, JSON.stringify(next))
+  } catch (error) {
+    console.warn('Riwayat lokal tidak dapat diperbarui.', error)
+  }
+}
 
 type SocialType = 'instagram' | 'facebook' | 'whatsapp'
 
@@ -97,6 +154,9 @@ function SiteHeader() {
           </NavLink>
           <NavLink to="/best-seller" onClick={closeMenu}>
             Best Seller
+          </NavLink>
+          <NavLink to="/pesanan-saya" onClick={closeMenu}>
+            Pesanan Saya
           </NavLink>
         </nav>
 
@@ -496,110 +556,763 @@ function OrderPage() {
   const [product, setProduct] = useState<CatalogProduct | null>(null)
   const [loading, setLoading] = useState(Boolean(productId))
   const [error, setError] = useState<string | null>(null)
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [selectedVariantId, setSelectedVariantId] = useState('')
+  const [quantity, setQuantity] = useState('1')
+  const [customerName, setCustomerName] = useState('')
+  const [customerPhone, setCustomerPhone] = useState('')
+  const [customerAddress, setCustomerAddress] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState<OnlinePaymentMethod>('bank_transfer')
+  const [notes, setNotes] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [createdOrder, setCreatedOrder] = useState<CreatedOnlineOrder | null>(null)
 
   useEffect(() => {
     let cancelled = false
+    setCreatedOrder(null)
+    setSubmitError(null)
 
     if (!productId) {
       setProduct(null)
+      setSelectedVariantId('')
       setError(null)
       setLoading(false)
-
-      return () => {
-        cancelled = true
-      }
+      return () => { cancelled = true }
     }
 
     setLoading(true)
     setError(null)
+    setProduct(null)
+    setSelectedVariantId('')
 
     fetchPublicProductById(productId)
-      .then(({ product, error }) => {
+      .then(({ product: nextProduct, error: fetchError }) => {
         if (cancelled) return
-
-        setProduct(product)
-        setError(error)
+        setProduct(nextProduct)
+        setError(fetchError)
+        const firstAvailable = nextProduct?.variants.find(
+          (variant) => variant.is_active && variant.stock_quantity > 0,
+        )
+        setSelectedVariantId(firstAvailable?.id ?? '')
         setLoading(false)
       })
       .catch((err: unknown) => {
         if (cancelled) return
-
         console.error('Gagal memuat produk:', err)
-        setError('Produk belum dapat dimuat.')
+        setError('Produk belum dapat dimuat. Silakan coba kembali.')
         setLoading(false)
       })
 
-    return () => {
-      cancelled = true
-    }
+    return () => { cancelled = true }
   }, [productId])
 
-  const variants = product?.variants.filter(
-    (variant) => variant.is_active,
-  ) ?? []
+  const variants = product?.variants.filter((variant) => variant.is_active) ?? []
+  const selectedVariant = variants.find((variant) => variant.id === selectedVariantId)
+    ?? variants.find((variant) => variant.stock_quantity > 0)
+    ?? null
+  const numericQuantity = Number(quantity)
+  const validQuantity = Number.isInteger(numericQuantity)
+    && numericQuantity >= 1
+    && numericQuantity <= 99
+    && Boolean(selectedVariant)
+    && numericQuantity <= (selectedVariant?.stock_quantity ?? 0)
+  const subtotal = selectedVariant && validQuantity
+    ? Number(selectedVariant.price) * numericQuantity
+    : 0
+  const mainImage = product
+    ? [...product.images].sort(
+        (a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order,
+      )[0]
+    : null
 
-  const prices = variants
-    .map((variant) => Number(variant.price))
-    .filter(Number.isFinite)
+  async function handleCreateOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSubmitError(null)
 
-  const minPrice = prices.length > 0 ? Math.min(...prices) : null
-  const maxPrice = prices.length > 0 ? Math.max(...prices) : null
+    if (!product || !selectedVariant) {
+      setSubmitError('Pilih produk dan varian yang masih tersedia.')
+      return
+    }
+    if (!Number.isInteger(numericQuantity) || numericQuantity < 1 || numericQuantity > 99) {
+      setSubmitError('Jumlah produk harus berupa bilangan bulat antara 1 dan 99.')
+      return
+    }
+    if (numericQuantity > selectedVariant.stock_quantity) {
+      setSubmitError(`Stok tersisa hanya ${selectedVariant.stock_quantity} unit. Kurangi jumlah pesanan.`)
+      return
+    }
 
-  const priceLabel =
-    minPrice === null || maxPrice === null
-      ? 'Harga belum tersedia'
-      : minPrice === maxPrice
-        ? formatRupiah(minPrice)
-        : `${formatRupiah(minPrice)} – ${formatRupiah(maxPrice)}`
+    setSubmitting(true)
+    try {
+      const result = await createOnlineOrder({
+        items: [{ variant_id: selectedVariant.id, quantity: numericQuantity }],
+        customer_name: customerName.trim(),
+        customer_phone: customerPhone.trim(),
+        customer_address: customerAddress.trim(),
+        payment_method: paymentMethod,
+        notes: notes.trim() || null,
+      })
+
+      if (result.error || !result.data) {
+        setSubmitError(result.error || 'Pesanan belum berhasil dibuat. Silakan coba kembali.')
+        return
+      }
+      rememberCustomerOrder(
+        result.data.order_number,
+        result.data.customer_access_token,
+        new Date().toISOString(),
+      )
+      setCreatedOrder(result.data)
+    } catch (err) {
+      console.error('Checkout online gagal:', err)
+      setSubmitError('Terjadi gangguan saat membuat pesanan. Periksa koneksi lalu coba lagi.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
     <PageLayout>
       <section className="page-intro">
-        <p className="eyebrow">PEMESANAN</p>
+        <p className="eyebrow">PEMESANAN ONLINE</p>
         <h1>Pesan batik pilihan Anda.</h1>
-        <p>
-          Produk yang dipilih dari katalog akan ditampilkan di sini.
-        </p>
+        <p>Pilih varian, isi informasi pengiriman, lalu buat pesanan Anda.</p>
       </section>
 
-      <section className="information-panel order-panel">
-        <span className="panel-kicker">PRODUK PILIHAN</span>
-
-        {loading ? (
+      {createdOrder ? (
+        <section className="information-panel order-panel checkout-created" role="status">
+          <span className="panel-kicker">PESANAN BERHASIL DIBUAT</span>
+          <h2>Terima kasih, pesanan Anda tercatat.</h2>
+          <p>Catat nomor pesanan berikut untuk komunikasi dengan admin Ononan Batik.</p>
+          <div className="checkout-notice success">
+            Pesanan belum lunas. Jangan melakukan transfer dahulu karena ongkos kirim dan instruksi pembayaran masih perlu dikonfirmasi admin.
+          </div>
+          <div className="checkout-status-row">
+            <span>Nomor pesanan</span>
+            <strong>{createdOrder.order_number}</strong>
+          </div>
+          <div className="checkout-status-row">
+            <span>Status pembayaran</span>
+            <strong>Menunggu pembayaran</strong>
+          </div>
+          <div className="checkout-status-row">
+            <span>Metode pembayaran pilihan</span>
+            <strong>{paymentMethod === 'qris' ? 'QRIS' : 'Transfer bank'}</strong>
+          </div>
+          <div className="checkout-status-row">
+            <span>Subtotal produk</span>
+            <strong>{formatRupiah(Number(createdOrder.subtotal))}</strong>
+          </div>
+          <div className="checkout-status-row">
+            <span>Ongkos kirim</span>
+            <strong>Belum dikonfirmasi</strong>
+          </div>
+          <div className="checkout-status-row">
+            <span>Reservasi stok sampai</span>
+            <strong>{new Date(createdOrder.stock_reserved_until).toLocaleString('id-ID')}</strong>
+          </div>
+          <p className="checkout-expiry">
+            Simpan tautan rahasia ini. Tautan digunakan untuk melihat status pesanan dan mengirim bukti pembayaran; jangan membagikannya kepada orang lain.
+          </p>
+          <div className="checkout-tracking-actions">
+            <Link
+              className="button button-primary"
+              rel="noreferrer"
+              to={`/pesanan/lacak?nomor=${encodeURIComponent(createdOrder.order_number)}&token=${encodeURIComponent(createdOrder.customer_access_token)}`}
+            >
+              Lacak Pesanan & Kirim Bukti Pembayaran
+            </Link>
+            <Link className="button button-secondary" to="/pesanan-saya">Pesanan Saya</Link>
+            <Link className="button button-secondary" to="/katalog">Kembali ke katalog</Link>
+          </div>
+        </section>
+      ) : loading ? (
+        <section className="information-panel order-panel" role="status">
           <p>Memuat informasi produk...</p>
-        ) : error ? (
-          <p role="alert">{error}</p>
-        ) : product ? (
-          <>
-            <h2>{product.name}</h2>
-            <p>
-              Kategori: {product.category?.name || 'Belum ditentukan'}
-            </p>
-            <p>Harga: {priceLabel}</p>
-            <p>Jumlah varian aktif: {variants.length}</p>
-
-            <div className="notice-box">
-              Informasi produk sudah dibaca dari database. Form checkout
-              belum diaktifkan, jadi belum ada transaksi yang dibuat.
+        </section>
+      ) : error ? (
+        <section className="information-panel order-panel" role="alert">
+          <h2>Produk belum dapat dimuat.</h2>
+          <p>{error}</p>
+          <Link className="button button-primary" to="/katalog">Buka katalog</Link>
+        </section>
+      ) : !product ? (
+        <section className="information-panel order-panel">
+          <span className="panel-kicker">PILIH PRODUK</span>
+          <h2>Mulai dengan memilih produk.</h2>
+          <p>Buka katalog dan tekan Pesan Sekarang pada produk yang ingin dipesan.</p>
+          <Link className="button button-primary" to="/katalog">Buka katalog</Link>
+        </section>
+      ) : variants.length === 0 || !variants.some((variant) => variant.stock_quantity > 0) ? (
+        <section className="information-panel order-panel">
+          <span className="panel-kicker">PRODUK PILIHAN</span>
+          <h2>{product.name}</h2>
+          <p>Maaf, produk ini sedang tidak tersedia atau stoknya habis.</p>
+          <Link className="button button-primary" to="/katalog">Pilih produk lain</Link>
+        </section>
+      ) : (
+        <form className="checkout-form" onSubmit={handleCreateOrder}>
+          <div className="checkout-form-fields information-panel order-panel">
+            <span className="panel-kicker">DATA PEMESANAN</span>
+            <div className="checkout-product-heading">
+              {mainImage ? (
+                <img src={getProductImageUrl(mainImage.storage_path)} alt={mainImage.alt_text || product.name} />
+              ) : (
+                <div className="checkout-photo-placeholder">
+                  <span>ONONAN BATIK</span>
+                  <small>Foto belum tersedia</small>
+                </div>
+              )}
+              <div>
+                <h2>{product.name}</h2>
+                <p>{product.category?.name || 'Koleksi Batik'}</p>
+                <p>{product.description || 'Informasi produk dari katalog Ononan Batik.'}</p>
+              </div>
             </div>
-          </>
-        ) : (
-          <>
-            <h2>Mulai dengan memilih produk.</h2>
-            <p>
-              Buka katalog dan tekan Pesan Sekarang pada produk pilihanmu.
-            </p>
-          </>
-        )}
 
-        <Link className="button button-primary" to="/katalog">
-          Buka Katalog <span aria-hidden="true">→</span>
-        </Link>
-      </section>
+            <label className="checkout-field">
+              <span>Varian / motif *</span>
+              <select
+                value={selectedVariant?.id ?? ''}
+                onChange={(event) => { setSelectedVariantId(event.target.value); setQuantity('1'); setSubmitError(null) }}
+                required
+                disabled={submitting}
+              >
+                {variants.map((variant) => (
+                  <option key={variant.id} value={variant.id} disabled={variant.stock_quantity < 1}>
+                    {variant.variant_name} — {variant.stock_quantity > 0 ? `stok ${variant.stock_quantity}` : 'stok habis'}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="checkout-quantity-row">
+              <label className="checkout-field">
+                <span>Jumlah *</span>
+                <input
+                  type="number"
+                  min="1"
+                  max={Math.min(99, selectedVariant?.stock_quantity ?? 1)}
+                  step="1"
+                  value={quantity}
+                  onChange={(event) => setQuantity(event.target.value)}
+                  required
+                  disabled={submitting}
+                />
+              </label>
+              <div className="checkout-variant-price">
+                <span>Harga satuan</span>
+                <strong>{selectedVariant ? formatRupiah(Number(selectedVariant.price)) : '—'}</strong>
+                <small>Harga final divalidasi kembali oleh database saat pesanan dibuat.</small>
+              </div>
+            </div>
+
+            <label className="checkout-field">
+              <span>Nama lengkap *</span>
+              <input
+                value={customerName}
+                onChange={(event) => setCustomerName(event.target.value)}
+                minLength={2}
+                maxLength={120}
+                autoComplete="name"
+                required
+                disabled={submitting}
+                placeholder="Nama penerima pesanan"
+              />
+            </label>
+
+            <label className="checkout-field">
+              <span>Nomor WhatsApp *</span>
+              <input
+                type="tel"
+                inputMode="tel"
+                value={customerPhone}
+                onChange={(event) => setCustomerPhone(event.target.value)}
+                minLength={8}
+                maxLength={25}
+                pattern="[0-9+() -]{8,25}"
+                autoComplete="tel"
+                required
+                disabled={submitting}
+                placeholder="Contoh: 081234567890"
+              />
+            </label>
+
+            <label className="checkout-field">
+              <span>Alamat lengkap pengiriman *</span>
+              <textarea
+                value={customerAddress}
+                onChange={(event) => setCustomerAddress(event.target.value)}
+                minLength={10}
+                maxLength={500}
+                autoComplete="street-address"
+                required
+                disabled={submitting}
+                rows={4}
+                placeholder="Nama jalan, nomor rumah, desa/kelurahan, kecamatan, kota/kabupaten, kode pos"
+              />
+            </label>
+
+            <div className="checkout-field">
+              <span>Metode pembayaran yang diinginkan *</span>
+              <div className="checkout-choice">
+                <label>
+                  <input type="radio" name="paymentMethod" value="bank_transfer" checked={paymentMethod === 'bank_transfer'} onChange={() => setPaymentMethod('bank_transfer')} disabled={submitting} />
+                  <span><strong>Transfer bank</strong><br />Instruksi pembayaran menunggu konfirmasi admin.</span>
+                </label>
+                <label>
+                  <input type="radio" name="paymentMethod" value="qris" checked={paymentMethod === 'qris'} onChange={() => setPaymentMethod('qris')} disabled={submitting} />
+                  <span><strong>QRIS</strong><br />QR pembayaran akan diinformasikan setelah dikonfirmasi admin.</span>
+                </label>
+              </div>
+            </div>
+
+            <label className="checkout-field">
+              <span>Catatan pesanan (opsional)</span>
+              <textarea
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                maxLength={1000}
+                rows={3}
+                disabled={submitting}
+                placeholder="Catatan untuk penjual atau kurir"
+              />
+            </label>
+
+            {submitError && <div className="checkout-page-error" role="alert">{submitError}</div>}
+          </div>
+
+          <aside className="checkout-summary">
+            <h2>Ringkasan pesanan</h2>
+            <div className="checkout-summary-product">
+              <strong>{product.name}</strong>
+              <span>{selectedVariant?.variant_name || 'Pilih varian'} · {quantity || '0'} unit</span>
+            </div>
+            <div className="checkout-status-row">
+              <span>Harga satuan</span>
+              <strong>{selectedVariant ? formatRupiah(Number(selectedVariant.price)) : '—'}</strong>
+            </div>
+            <div className="checkout-status-row">
+              <span>Subtotal produk</span>
+              <strong>{validQuantity ? formatRupiah(subtotal) : 'Periksa jumlah'}</strong>
+            </div>
+            <div className="checkout-status-row">
+              <span>Ongkos kirim</span>
+              <strong>Belum dihitung</strong>
+            </div>
+            <div className="checkout-summary-total">
+              <span>Total sementara</span>
+              <strong>{validQuantity ? formatRupiah(subtotal) : '—'}</strong>
+            </div>
+            <div className="checkout-notice">
+              Total di atas baru mencakup harga produk. Admin akan mengonfirmasi ongkos kirim dan instruksi pembayaran. Pesanan tidak otomatis dianggap lunas.
+            </div>
+            <button className="button button-primary checkout-submit" type="submit" disabled={submitting || !selectedVariant || !validQuantity}>
+              {submitting ? 'Membuat pesanan...' : 'Buat Pesanan'}
+            </button>
+            <Link className="button button-secondary checkout-submit" to="/katalog">Kembali ke katalog</Link>
+          </aside>
+        </form>
+      )}
     </PageLayout>
   )
 }
 
+
+function paymentStatusLabel(status: string) {
+  const labels: Record<string, string> = {
+    unpaid: 'Menunggu pembayaran',
+    proof_submitted: 'Menunggu verifikasi admin',
+    paid: 'Lunas / terverifikasi',
+    rejected: 'Bukti pembayaran ditolak',
+    refunded: 'Dana dikembalikan',
+  }
+  return labels[status] ?? status
+}
+
+function fulfillmentStatusLabel(status: string) {
+  const labels: Record<string, string> = {
+    awaiting_payment: 'Menunggu pembayaran',
+    processing: 'Sedang diproses',
+    packed: 'Sudah dikemas',
+    shipped: 'Sedang dikirim',
+    ready_for_pickup: 'Siap diambil',
+    completed: 'Selesai',
+    cancelled: 'Dibatalkan / reservasi berakhir',
+  }
+  return labels[status] ?? status
+}
+
+function onlinePaymentMethodLabel(method: string) {
+  return method === 'qris' ? 'QRIS' : method === 'bank_transfer' ? 'Transfer bank' : method
+}
+
+function OrderTrackingPage() {
+  const [searchParams] = useSearchParams()
+  const orderNumber = searchParams.get('nomor') ?? ''
+  const accessToken = searchParams.get('token') ?? ''
+  const [order, setOrder] = useState<OnlineOrderStatus | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [error, setError] = useState('')
+  const [proofFile, setProofFile] = useState<File | null>(null)
+  const [transactionReference, setTransactionReference] = useState('')
+  const [submittingProof, setSubmittingProof] = useState(false)
+  const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    async function loadOrder() {
+      setLoading(true)
+      setError('')
+      setMessage('')
+      if (!orderNumber || !accessToken) {
+        setOrder(null)
+        setError('Tautan pelacakan tidak lengkap. Gunakan tombol “Lacak Pesanan” dari halaman pesanan berhasil dibuat. Nomor pesanan saja tidak cukup untuk membuka data pesanan.')
+        setLoading(false)
+        return
+      }
+      const result = await fetchOnlineOrderStatus(orderNumber, accessToken)
+      if (cancelled) return
+      setOrder(result.data)
+      if (result.data) {
+        rememberCustomerOrder(orderNumber, accessToken, result.data.created_at)
+      }
+      setError(result.error ?? '')
+      setLoading(false)
+    }
+    void loadOrder().catch((err: unknown) => {
+      if (cancelled) return
+      console.error('Gagal memuat status pesanan:', err)
+      setError('Status pesanan belum dapat dimuat. Periksa koneksi, lalu coba muat ulang.')
+      setLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [orderNumber, accessToken, refreshKey])
+
+  const reservationExpired = Boolean(
+    order?.stock_reserved_until && new Date(order.stock_reserved_until).getTime() <= Date.now(),
+  )
+  const canUploadProof = Boolean(
+    order && order.shipping_confirmed_at && !order.stock_released_at && !reservationExpired &&
+    ['unpaid', 'rejected'].includes(order.payment_status) &&
+    order.fulfillment_status === 'awaiting_payment',
+  )
+
+  async function handleSubmitProof(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    setMessage('')
+    if (!order || !proofFile) {
+      setError('Pilih file bukti pembayaran terlebih dahulu.')
+      return
+    }
+    setSubmittingProof(true)
+    try {
+      const result = await submitOnlinePaymentProof({
+        orderNumber,
+        accessToken,
+        file: proofFile,
+        transactionReference: transactionReference.trim() || null,
+      })
+      if (result.error) {
+        setError(result.error)
+        return
+      }
+      setProofFile(null)
+      setTransactionReference('')
+      setMessage('Bukti pembayaran berhasil dikirim. Pesanan belum lunas sampai admin memverifikasinya.')
+      setRefreshKey((key) => key + 1)
+    } catch (err) {
+      console.error('Gagal mengirim bukti pembayaran:', err)
+      setError('Bukti belum berhasil dikirim. Periksa koneksi dan coba kembali.')
+    } finally {
+      setSubmittingProof(false)
+    }
+  }
+
+  return (
+    <PageLayout>
+      <section className="page-intro">
+        <p className="eyebrow">STATUS PESANAN</p>
+        <h1>Lacak pesanan Anda.</h1>
+        <p>Gunakan tautan rahasia dari halaman pesanan berhasil dibuat untuk melihat status dan mengirim bukti pembayaran.</p>
+      </section>
+
+      {loading ? (
+        <section className="information-panel order-panel"><p>Memuat status pesanan...</p></section>
+      ) : error && !order ? (
+        <section className="information-panel order-panel" role="alert">
+          <h2>Pesanan belum dapat ditampilkan.</h2>
+          <p>{error}</p>
+          <Link className="button button-primary" to="/katalog">Kembali ke katalog</Link>
+        </section>
+      ) : order ? (
+        <section className="information-panel order-panel checkout-created">
+          <div className="checkout-tracking-heading">
+            <span className="panel-kicker">NOMOR PESANAN</span>
+            <strong className="checkout-order-number">{order.order_number}</strong>
+          </div>
+          <div className={`checkout-notice ${order.payment_status === 'paid' ? 'success' : ''}`}>
+            <strong>{paymentStatusLabel(order.payment_status)}</strong>
+            <p>Status proses pesanan: {fulfillmentStatusLabel(order.fulfillment_status)}.</p>
+          </div>
+          {message && <div className="checkout-notice success" role="status">{message}</div>}
+          {error && <div className="checkout-page-error" role="alert">{error}</div>}
+          <div className="checkout-status-row"><span>Dibuat pada</span><strong>{new Date(order.created_at).toLocaleString('id-ID')}</strong></div>
+          <div className="checkout-status-row"><span>Metode pembayaran</span><strong>{onlinePaymentMethodLabel(order.payment_method)}</strong></div>
+          <div className="checkout-status-row"><span>Subtotal produk</span><strong>{formatRupiah(Number(order.subtotal))}</strong></div>
+          <div className="checkout-status-row"><span>Ongkos kirim</span><strong>{order.shipping_confirmed_at ? formatRupiah(Number(order.shipping_cost)) : 'Belum dikonfirmasi admin'}</strong></div>
+          <div className="checkout-status-row"><span>Total pesanan</span><strong>{order.shipping_confirmed_at ? formatRupiah(Number(order.total_amount)) : 'Belum final'}</strong></div>
+
+          <div className="checkout-order-lines">
+            {order.items.map((item, index) => (
+              <div className="checkout-order-line" key={`${order.order_number}-${index}`}>
+                <div><strong>{item.product_name}</strong><small>{item.variant_name || 'Default'}{item.sku ? ` · ${item.sku}` : ''} · {item.quantity} unit</small></div>
+                <strong>{formatRupiah(Number(item.line_total))}</strong>
+              </div>
+            ))}
+          </div>
+
+          {order.shipping_confirmed_at && order.payment_instructions ? (
+            <div className="checkout-payment-instructions">
+              <h2>Instruksi pembayaran dari admin</h2>
+              <p>{order.payment_instructions}</p>
+              <small>Periksa kembali nomor rekening/QRIS dan total. Status Lunas hanya muncul setelah admin memverifikasi pembayaran.</small>
+            </div>
+          ) : (
+            <div className="checkout-notice">
+              Admin belum mengonfirmasi ongkos kirim dan instruksi pembayaran. Jangan transfer atau mengirim bukti dahulu.
+            </div>
+          )}
+
+          {order.payment_status === 'proof_submitted' ? (
+            <div className="checkout-notice">Bukti pembayaran sudah diterima sistem dan sedang menunggu pemeriksaan admin.</div>
+          ) : order.payment_status === 'paid' ? (
+            <>
+              <div className="checkout-notice success">Pembayaran sudah diverifikasi oleh admin. Nota pembayaran online tersedia di bawah ini.</div>
+              {order.shipping_confirmed_at ? (
+                <section className="online-receipt-print-area" aria-label="Nota pembayaran Ononan Batik">
+                  <div className="online-receipt-header">
+                    <div>
+                      <p className="online-receipt-brand">ONONAN BATIK</p>
+                      <h2>Nota Pembayaran</h2>
+                      <p className="online-receipt-subtitle">Pesanan online · Pembayaran terverifikasi</p>
+                    </div>
+                    <div className="online-receipt-order-meta">
+                      <span>Nomor pesanan</span>
+                      <strong>{order.order_number}</strong>
+                      <span>{new Date(order.created_at).toLocaleString('id-ID')}</span>
+                    </div>
+                  </div>
+
+                  <div className="online-receipt-paid-status">LUNAS · TERVERIFIKASI ADMIN</div>
+
+                  <div className="online-receipt-table-wrap">
+                    <table className="online-receipt-table">
+                      <thead>
+                        <tr>
+                          <th>Produk</th>
+                          <th>Harga</th>
+                          <th>Jumlah</th>
+                          <th>Subtotal</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {order.items.map((item, index) => (
+                          <tr key={`receipt-${order.order_number}-${index}`}>
+                            <td>
+                              <strong>{item.product_name}</strong>
+                              <small>{item.variant_name || 'Default'}{item.sku ? ` · ${item.sku}` : ''}</small>
+                            </td>
+                            <td>{formatRupiah(Number(item.unit_price))}</td>
+                            <td>{item.quantity}</td>
+                            <td>{formatRupiah(Number(item.line_total))}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="online-receipt-total-list">
+                    <div><span>Subtotal produk</span><strong>{formatRupiah(Number(order.subtotal))}</strong></div>
+                    <div><span>Ongkos kirim</span><strong>{formatRupiah(Number(order.shipping_cost))}</strong></div>
+                    <div className="online-receipt-grand-total"><span>Total dibayar</span><strong>{formatRupiah(Number(order.total_amount))}</strong></div>
+                  </div>
+
+                  <div className="online-receipt-payment-meta">
+                    <div><span>Metode pembayaran</span><strong>{onlinePaymentMethodLabel(order.payment_method)}</strong></div>
+                    <div><span>Status</span><strong>Lunas / terverifikasi admin</strong></div>
+                  </div>
+
+                  <p className="online-receipt-thanks">Terima kasih telah berbelanja di Ononan Batik.</p>
+                  <p className="online-receipt-footnote">Simpan nota ini sebagai bukti transaksi. Untuk pertanyaan mengenai pesanan, sampaikan nomor pesanan kepada admin Ononan Batik.</p>
+
+                  <div className="online-receipt-screen-actions">
+                    <button className="button button-primary" type="button" onClick={() => window.print()}>
+                      Cetak Nota / Simpan PDF
+                    </button>
+                    <span>Di jendela cetak, pilih “Save as PDF” untuk menyimpan berkas.</span>
+                  </div>
+                </section>
+              ) : (
+                <div className="checkout-notice">Pembayaran tercatat lunas, tetapi konfirmasi ongkos kirim tidak ditemukan. Hubungi admin sebelum mencetak nota.</div>
+              )}
+            </>
+          ) : reservationExpired || order.stock_released_at || order.fulfillment_status === 'cancelled' ? (
+            <div className="checkout-page-error">Masa reservasi stok sudah berakhir atau pesanan dibatalkan. Hubungi admin untuk mengecek ketersediaan sebelum melakukan pembayaran.</div>
+          ) : canUploadProof ? (
+            <form className="checkout-proof-form" onSubmit={handleSubmitProof}>
+              <h2>{order.payment_status === 'rejected' ? 'Kirim ulang bukti pembayaran' : 'Kirim bukti pembayaran'}</h2>
+              <p>Unggah bukti yang sesuai dengan pembayaran untuk total {formatRupiah(Number(order.total_amount))}. Admin akan memeriksa sebelum pesanan dianggap lunas.</p>
+              <label className="checkout-field">
+                <span>File bukti (JPG, PNG, WebP, atau PDF; maksimal 5 MB) *</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required disabled={submittingProof} onChange={(event) => setProofFile(event.target.files?.[0] ?? null)} />
+              </label>
+              <label className="checkout-field">
+                <span>Nomor referensi transfer (opsional)</span>
+                <input value={transactionReference} maxLength={120} disabled={submittingProof} onChange={(event) => setTransactionReference(event.target.value)} placeholder="Nomor referensi dari aplikasi bank" />
+              </label>
+              <button className="button button-primary checkout-submit" type="submit" disabled={submittingProof || !proofFile}>
+                {submittingProof ? 'Mengirim bukti...' : 'Kirim Bukti Pembayaran'}
+              </button>
+            </form>
+          ) : null}
+
+          <div className="checkout-tracking-actions">
+            <button className="button button-secondary" type="button" onClick={() => setRefreshKey((key) => key + 1)} disabled={loading}>Muat ulang status</button>
+            <Link className="button button-primary" to="/katalog">Kembali ke katalog</Link>
+          </div>
+          <p className="checkout-expiry">Tautan pelacakan ini bersifat rahasia karena berisi token akses pesanan. Jangan bagikan di media sosial atau grup umum.</p>
+        </section>
+      ) : null}
+    </PageLayout>
+  )
+}
+
+function CustomerOrderHistoryPage() {
+  const [savedOrders, setSavedOrders] = useState<SavedCustomerOrder[]>([])
+  const [statuses, setStatuses] = useState<Record<string, { order: OnlineOrderStatus | null; error: string | null }>>({})
+  const [loading, setLoading] = useState(true)
+  const [refreshKey, setRefreshKey] = useState(0)
+
+  useEffect(() => {
+    setSavedOrders(readSavedCustomerOrders())
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadStatuses() {
+      if (savedOrders.length === 0) {
+        setStatuses({})
+        setLoading(false)
+        return
+      }
+
+      setLoading(true)
+      const entries = await Promise.all(
+        savedOrders.map(async (saved) => {
+          try {
+            const result = await fetchOnlineOrderStatus(saved.order_number, saved.customer_access_token)
+            return [saved.order_number, { order: result.data, error: result.error }] as const
+          } catch (error) {
+            console.error('Gagal memuat status pesanan tersimpan:', error)
+            return [saved.order_number, { order: null, error: 'Status belum dapat dimuat.' }] as const
+          }
+        }),
+      )
+
+      if (cancelled) return
+      setStatuses(Object.fromEntries(entries))
+      setLoading(false)
+    }
+
+    void loadStatuses()
+    return () => { cancelled = true }
+  }, [savedOrders, refreshKey])
+
+  function removeFromList(orderNumber: string) {
+    forgetCustomerOrder(orderNumber)
+    setSavedOrders(readSavedCustomerOrders())
+    setStatuses((current) => {
+      const next = { ...current }
+      delete next[orderNumber]
+      return next
+    })
+  }
+
+  return (
+    <PageLayout>
+      <section className="page-intro">
+        <p className="eyebrow">PESANAN PELANGGAN</p>
+        <h1>Pesanan Saya</h1>
+        <p>Lihat kembali pesanan yang tersimpan di browser ini dan buka detail statusnya.</p>
+      </section>
+
+      <section className="customer-history-panel">
+        <div className="customer-history-heading">
+          <div>
+            <h2>Riwayat pesanan</h2>
+            <p>{savedOrders.length} pesanan tersimpan di perangkat ini</p>
+          </div>
+          <button className="button button-secondary" type="button" onClick={() => setRefreshKey((key) => key + 1)} disabled={loading || savedOrders.length === 0}>
+            Muat ulang
+          </button>
+        </div>
+
+        <div className="checkout-notice">
+          Daftar ini hanya tersimpan pada browser/perangkat ini. Jangan gunakan perangkat umum, karena tautan tersimpan memberi akses ke status dan pengiriman bukti pembayaran untuk pesanan tersebut. Untuk riwayat lintas perangkat, sistem akun pelanggan perlu ditambahkan.
+        </div>
+
+        {savedOrders.length === 0 ? (
+          <div className="checkout-empty">
+            <h3>Belum ada pesanan tersimpan.</h3>
+            <p>Setelah checkout berhasil, pesanan baru akan tersimpan di sini. Pesanan lama yang dibuat sebelum fitur ini dipasang tidak otomatis muncul. Jika masih memiliki tautan rahasia pesanan lama, buka tautan tersebut untuk menyimpannya ke daftar ini.</p>
+            <Link className="button button-primary" to="/katalog">Lihat katalog</Link>
+          </div>
+        ) : (
+          <div className="customer-history-list">
+            {savedOrders.map((saved) => {
+              const status = statuses[saved.order_number]
+              const order = status?.order
+              const trackUrl = `/pesanan/lacak?nomor=${encodeURIComponent(saved.order_number)}&token=${encodeURIComponent(saved.customer_access_token)}`
+              return (
+                <article className="customer-history-card" key={saved.order_number}>
+                  <div className="customer-history-card-top">
+                    <div>
+                      <span className="panel-kicker">NOMOR PESANAN</span>
+                      <h3>{saved.order_number}</h3>
+                      <p>Dibuat {new Date(saved.created_at).toLocaleString('id-ID')}</p>
+                    </div>
+                    <span className={`customer-history-status ${order?.payment_status === 'paid' ? 'paid' : ''}`}>
+                      {order ? paymentStatusLabel(order.payment_status) : status?.error ? 'Status belum dimuat' : loading ? 'Memuat status...' : 'Status tidak tersedia'}
+                    </span>
+                  </div>
+
+                  {order ? (
+                    <>
+                      <div className="checkout-status-row"><span>Proses pesanan</span><strong>{fulfillmentStatusLabel(order.fulfillment_status)}</strong></div>
+                      <div className="checkout-status-row"><span>Subtotal produk</span><strong>{formatRupiah(Number(order.subtotal))}</strong></div>
+                      <div className="checkout-status-row"><span>Ongkos kirim</span><strong>{order.shipping_confirmed_at ? formatRupiah(Number(order.shipping_cost)) : 'Belum dikonfirmasi'}</strong></div>
+                    </>
+                  ) : (
+                    <p className="customer-history-muted">{status?.error || (loading ? 'Sedang mengambil status terbaru...' : 'Buka detail pesanan untuk mencoba kembali.')}</p>
+                  )}
+
+                  <div className="customer-history-actions">
+                    <Link className="button button-primary" to={trackUrl}>Lihat status / bukti pembayaran</Link>
+                    <button className="button button-secondary" type="button" onClick={() => removeFromList(saved.order_number)}>Hapus dari daftar ini</button>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        )}
+      </section>
+    </PageLayout>
+  )
+}
 
 function NotFoundPage() {
   return (
@@ -627,10 +1340,13 @@ function AppRoutes() {
         element={<CatalogPage bestSeller />}
       />
       <Route path="/pesan" element={<OrderPage />} />
+      <Route path="/pesanan/lacak" element={<OrderTrackingPage />} />
+      <Route path="/pesanan-saya" element={<CustomerOrderHistoryPage />} />
       <Route path="/admin/login" element={<AdminLoginPage />} />
 <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
 <Route path="/admin/products" element={<AdminProductsStockPage />}/>
-<Route path="/admin/transactions" element={<AdminTransactionsPage />}/>
+<Route path="/admin/transactions" element={<AdminTransactionsPage />} />
+      <Route path="/admin/online-orders" element={<AdminOnlineOrdersPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )

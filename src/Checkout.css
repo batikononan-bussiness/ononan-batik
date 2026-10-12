@@ -1,0 +1,349 @@
+/* Tampilan checkout dan status pesanan pelanggan */
+.checkout-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(290px, 0.85fr);
+  gap: 22px;
+  margin-top: 22px;
+  align-items: start;
+}
+.checkout-form-fields,
+.checkout-summary { min-width: 0; }
+.checkout-form-fields { display: grid; gap: 15px; }
+.checkout-field { display: flex; min-width: 0; flex-direction: column; gap: 7px; }
+.checkout-field > span { color: var(--brown-900, #342319); font-size: 12px; font-weight: 600; }
+.checkout-field input,
+.checkout-field select,
+.checkout-field textarea {
+  width: 100%; min-height: 44px; padding: 11px 13px;
+  border: 1px solid var(--line, #e5d9cc); border-radius: 0;
+  background: #fffaf4; color: #251811; font: inherit; font-size: 13px;
+}
+.checkout-field textarea { min-height: 92px; resize: vertical; }
+.checkout-field input:focus,
+.checkout-field select:focus,
+.checkout-field textarea:focus { outline: 2px solid #bba28b; outline-offset: 1px; }
+.checkout-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.checkout-choice label {
+  display: flex; gap: 9px; align-items: flex-start; padding: 13px;
+  border: 1px solid var(--line, #e5d9cc); background: #fffaf4; cursor: pointer;
+  color: #342319; font-size: 12px; line-height: 1.6;
+}
+.checkout-choice input { margin-top: 3px; accent-color: #60432f; }
+.checkout-summary { padding: 21px; border: 1px solid #e5d9cc; background: #f8f1e9; }
+.checkout-summary h2 { margin: 0 0 14px; font-family: Georgia, 'Times New Roman', serif; font-size: 23px; font-weight: 400; }
+.checkout-summary-product { padding: 12px 0; border-bottom: 1px solid #e5d9cc; }
+.checkout-summary-product strong, .checkout-summary-product span { display: block; }
+.checkout-summary-product strong { font-size: 13px; }
+.checkout-summary-product span { margin-top: 5px; color: #88796b; font-size: 11px; }
+.checkout-summary-total { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 16px; }
+.checkout-summary-total span { font-size: 12px; }
+.checkout-summary-total strong { text-align: right; font-size: 21px; }
+.checkout-notice { margin: 13px 0; padding: 12px 13px; border: 1px solid #dec9a6; background: #fbf2df; color: #71501c; font-size: 11px; line-height: 1.8; }
+.checkout-notice.success { border-color: #bdceb9; background: #edf3e9; color: #365c36; }
+.checkout-submit { width: 100%; margin-top: 14px; min-height: 47px; }
+.checkout-submit:disabled { cursor: not-allowed; opacity: .55; }
+.checkout-order-lines { display: grid; gap: 0; margin: 18px 0; border-top: 1px solid #e5d9cc; }
+.checkout-order-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 12px 0; border-bottom: 1px solid #e5d9cc; font-size: 12px; }
+.checkout-order-line small { display: block; margin-top: 5px; color: #88796b; font-size: 10px; }
+.checkout-status-row { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid #e5d9cc; font-size: 12px; }
+.checkout-status-row span { color: #88796b; }
+.checkout-status-row strong { text-align: right; }
+.checkout-expiry { color: #88796b; font-size: 11px; line-height: 1.7; }
+.checkout-tracking-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.checkout-page-error { margin: 16px 0; padding: 12px 14px; border: 1px solid #d9b9b1; background: #f8e9e5; color: #8b4338; font-size: 12px; line-height: 1.7; }
+.checkout-empty { padding: 12px 0; color: #88796b; font-size: 12px; line-height: 1.8; }
+
+@media (max-width: 760px) {
+  .checkout-form { grid-template-columns: 1fr; }
+  .checkout-summary { padding: 16px; }
+}
+@media (max-width: 450px) {
+  .checkout-choice { grid-template-columns: 1fr; }
+  .checkout-tracking-actions { flex-direction: column; }
+}
+
+.checkout-product-heading { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; align-items: start; margin: 14px 0 20px; }
+.checkout-product-heading img { width: 120px; height: 140px; object-fit: cover; border: 1px solid var(--line, #e5d9cc); }
+.checkout-product-heading h2 { margin: 0 0 8px; font-family: Georgia, 'Times New Roman', serif; font-size: 22px; font-weight: 400; }
+.checkout-product-heading p { margin: 6px 0; color: #88796b; font-size: 12px; line-height: 1.7; }
+.checkout-quantity-row { display: grid; grid-template-columns: minmax(110px, .7fr) minmax(0, 1fr); gap: 15px; align-items: end; margin-top: 15px; }
+.checkout-variant-price { display: grid; gap: 5px; padding: 11px 0; }
+.checkout-variant-price span, .checkout-variant-price small { color: #88796b; font-size: 11px; }
+.checkout-variant-price strong { color: #4b3223; font-size: 15px; }
+
+.checkout-created { max-width: 760px; }
+.checkout-created h2 { margin: 12px 0; font-family: Georgia, 'Times New Roman', serif; font-size: 28px; font-weight: 400; }
+.checkout-photo-placeholder { display: grid; width: 120px; height: 140px; align-content: center; gap: 8px; padding: 10px; background: #f4ece3; color: #60432f; text-align: center; border: 1px solid var(--line, #e5d9cc); }
+.checkout-photo-placeholder small { color: #88796b; font-size: 10px; }
+.checkout-tracking-actions .button { text-decoration: none; }
+.checkout-submit + .checkout-submit { margin-top: 8px; }
+.checkout-form-fields { display: grid; gap: 15px; }
+.checkout-form-fields.information-panel { align-content: start; }
+.checkout-form-fields .panel-kicker { margin-bottom: 0; }
+.checkout-form-fields .checkout-product-heading { margin-top: 0; }
+.checkout-form-fields .checkout-choice label strong { color: #342319; }
+.checkout-form-fields .button { text-decoration: none; }
+@media (max-width: 500px) {
+  .checkout-status-row { align-items: flex-start; }
+  .checkout-status-row strong { max-width: 60%; overflow-wrap: anywhere; }
+  .checkout-photo-placeholder { width: 84px; height: 104px; }
+}
+
+
+/* Pelacakan pesanan dan upload bukti */
+.checkout-tracking-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--line, #e5d9cc); }
+.checkout-order-number { color: var(--brown-900, #342319); font-size: 14px; overflow-wrap: anywhere; }
+.checkout-payment-instructions { margin-top: 18px; padding: 18px; border: 1px solid #cbb8a5; background: #f8f1e9; }
+.checkout-payment-instructions h2, .checkout-proof-form h2 { margin: 0 0 10px; color: var(--brown-900, #342319); font-family: Georgia, 'Times New Roman', serif; font-size: 22px; font-weight: 400; }
+.checkout-payment-instructions p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.8; }
+.checkout-payment-instructions small { color: #88796b; font-size: 11px; line-height: 1.7; }
+.checkout-proof-form { display: grid; gap: 14px; margin-top: 20px; padding: 18px; border: 1px solid #e5d9cc; background: #fffdf9; }
+.checkout-proof-form > p { color: #88796b; font-size: 12px; line-height: 1.8; }
+.checkout-tracking-actions .button-secondary { color: var(--brown-900, #342319); }
+.checkout-tracking-actions .button { min-height: 46px; }
+
+
+/* Riwayat pesanan pelanggan tersimpan di browser saat ini */
+.customer-history-panel {
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid var(--line, #e5d9cc);
+  background: var(--ivory, #fffaf4);
+}
+.customer-history-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.customer-history-heading h2 {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 25px;
+  font-weight: 400;
+}
+.customer-history-heading p,
+.customer-history-card-top p,
+.customer-history-muted {
+  margin: 7px 0 0;
+  color: var(--muted, #88796b);
+  font-size: 12px;
+  line-height: 1.8;
+}
+.customer-history-list { display: grid; gap: 15px; margin-top: 20px; }
+.customer-history-card {
+  padding: 18px;
+  border: 1px solid var(--line, #e5d9cc);
+  background: #fffdf9;
+}
+.customer-history-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  padding-bottom: 14px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--line, #e5d9cc);
+}
+.customer-history-card-top h3 {
+  margin: 8px 0 0;
+  color: var(--brown-900, #342319);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.customer-history-status {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 7px 9px;
+  border: 1px solid #dec9a6;
+  background: #fbf2df;
+  color: #71501c;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.customer-history-status.paid {
+  border-color: #bdceb9;
+  background: #edf3e9;
+  color: #365c36;
+}
+.customer-history-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.customer-history-actions .button { min-height: 42px; text-decoration: none; }
+.customer-history-actions button { cursor: pointer; }
+.customer-history-panel .checkout-empty h3 { margin: 0 0 8px; font-family: Georgia, 'Times New Roman', serif; font-size: 22px; font-weight: 400; }
+.customer-history-panel .checkout-empty p { max-width: 780px; margin: 0 0 16px; line-height: 1.8; }
+@media (max-width: 620px) {
+  .customer-history-heading, .customer-history-card-top { flex-direction: column; }
+  .customer-history-actions { flex-direction: column; }
+  .customer-history-actions .button { width: 100%; }
+}
+
+/* Nota online: hanya tampil di tracking bila pembayaran sudah terverifikasi */
+.online-receipt-print-area {
+  margin-top: 22px;
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid var(--line, #e5d9cc);
+  background: #fffdf9;
+  color: #251811;
+}
+.online-receipt-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 22px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line, #e5d9cc);
+}
+.online-receipt-brand {
+  margin: 0 0 10px;
+  color: #60432f;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .15em;
+}
+.online-receipt-header h2 {
+  margin: 0 0 7px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(25px, 3vw, 34px);
+  font-weight: 400;
+}
+.online-receipt-subtitle,
+.online-receipt-order-meta span {
+  display: block;
+  margin: 5px 0 0;
+  color: #88796b;
+  font-size: 11px;
+  line-height: 1.7;
+}
+.online-receipt-order-meta {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.online-receipt-order-meta strong { font-size: 12px; }
+.online-receipt-paid-status {
+  display: inline-flex;
+  margin: 16px 0;
+  padding: 8px 11px;
+  border: 1px solid #bdceb9;
+  background: #edf3e9;
+  color: #365c36;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .05em;
+}
+.online-receipt-table-wrap { width: 100%; overflow-x: auto; }
+.online-receipt-table {
+  width: 100%;
+  margin-top: 4px;
+  border-collapse: collapse;
+  color: #251811;
+  font-size: 11px;
+  text-align: left;
+}
+.online-receipt-table th {
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--line, #e5d9cc);
+  background: #f4ece3;
+  color: #60432f;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.online-receipt-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--line, #e5d9cc);
+  vertical-align: top;
+}
+.online-receipt-table td:first-child { min-width: 150px; }
+.online-receipt-table td strong,
+.online-receipt-table td small { display: block; }
+.online-receipt-table td small {
+  margin-top: 4px;
+  color: #88796b;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.online-receipt-total-list {
+  display: grid;
+  gap: 0;
+  width: min(100%, 370px);
+  margin: 20px 0 18px auto;
+}
+.online-receipt-total-list > div,
+.online-receipt-payment-meta > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line, #e5d9cc);
+  font-size: 11px;
+}
+.online-receipt-total-list span,
+.online-receipt-payment-meta span { color: #88796b; }
+.online-receipt-total-list strong,
+.online-receipt-payment-meta strong { text-align: right; }
+.online-receipt-total-list .online-receipt-grand-total {
+  margin-top: 4px;
+  border-bottom: 0;
+  font-size: 14px;
+}
+.online-receipt-grand-total span,
+.online-receipt-grand-total strong { color: #251811; font-weight: 800; }
+.online-receipt-payment-meta {
+  padding-top: 10px;
+  border-top: 1px solid var(--line, #e5d9cc);
+}
+.online-receipt-thanks {
+  margin: 22px 0 7px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 18px;
+}
+.online-receipt-footnote {
+  margin: 0;
+  color: #88796b;
+  font-size: 10px;
+  line-height: 1.8;
+}
+.online-receipt-screen-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line, #e5d9cc);
+}
+.online-receipt-screen-actions span { color: #88796b; font-size: 10px; line-height: 1.7; }
+
+@media (max-width: 580px) {
+  .online-receipt-header { flex-direction: column; }
+  .online-receipt-order-meta { justify-items: start; text-align: left; }
+  .online-receipt-total-list { width: 100%; }
+}
+
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body * { visibility: hidden !important; }
+  .online-receipt-print-area,
+  .online-receipt-print-area * { visibility: visible !important; }
+  .online-receipt-print-area {
+    display: block !important;
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: #fff !important;
+    color: #000 !important;
+    box-shadow: none !important;
+  }
+  .online-receipt-screen-actions { display: none !important; }
+  .online-receipt-paid-status { background: #fff !important; color: #000 !important; border-color: #777 !important; }
+  .online-receipt-table th { background: #eee !important; color: #000 !important; }
+  .online-receipt-table tr { break-inside: avoid; }
+  .online-receipt-header, .online-receipt-total-list, .online-receipt-payment-meta { break-inside: avoid; }
+}
+

@@ -1,0 +1,42 @@
+.aonline-brand-button { border: 0; padding: 0; background: transparent; text-align: left; cursor: pointer; }
+.aonline-topbar { align-items: flex-start; }
+.aonline-subtitle { color: var(--admin-muted); font-size: 12px; line-height: 1.7; }
+.aonline-header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.aonline-order-list { display: grid; gap: 18px; }
+.aonline-order-card { margin-top: 0; }
+.aonline-card-heading { display: flex; justify-content: space-between; gap: 18px; align-items: flex-start; padding-bottom: 15px; border-bottom: 1px solid var(--admin-line); }
+.aonline-card-heading h2 { margin-bottom: 8px; overflow-wrap: anywhere; }
+.aonline-card-heading p:last-child { color: var(--admin-muted); font-size: 11px; }
+.aonline-statuses { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+.aonline-status { display: inline-flex; padding: 6px 9px; border: 1px solid #e0ca9f; background: #faf0dc; color: #855a18; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.aonline-status.paid { border-color: #c4d0bd; background: #edf3e9; color: #365c36; }
+.aonline-status.proof_submitted { border-color: #e0ca9f; background: #faf0dc; color: #855a18; }
+.aonline-status.rejected, .aonline-status.cancelled { border-color: #dcc0b8; background: #f5e8e4; color: #8b4338; }
+.aonline-status.neutral { border-color: var(--admin-line); background: #f4ece3; color: var(--admin-brown-700); }
+.aonline-customer-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px; margin: 16px 0; }
+.aonline-customer-grid > div { display: grid; gap: 5px; min-width: 0; }
+.aonline-customer-grid span, .aonline-totals span, .aonline-instructions > span { color: var(--admin-muted); font-size: 10px; }
+.aonline-customer-grid strong { overflow-wrap: anywhere; white-space: pre-wrap; font-size: 12px; font-weight: 500; line-height: 1.7; }
+.aonline-address { grid-column: 1 / -1; }
+.aonline-items { margin-top: 15px; border-top: 1px solid var(--admin-line); }
+.aonline-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 15px; padding: 12px 0; border-bottom: 1px solid var(--admin-line); font-size: 12px; }
+.aonline-item strong { overflow-wrap: anywhere; }
+.aonline-item small { display: block; margin-top: 5px; color: var(--admin-muted); font-size: 10px; line-height: 1.6; }
+.aonline-totals { display: grid; gap: 10px; max-width: 360px; margin: 16px 0 20px auto; }
+.aonline-totals > div { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
+.aonline-totals .aonline-total { padding-top: 10px; border-top: 1px solid var(--admin-line); font-size: 15px; }
+.aonline-shipping-form { display: grid; gap: 13px; margin-top: 17px; padding: 18px; border: 1px solid #cbb8a5; background: #f8f1e9; }
+.aonline-shipping-form h3, .aonline-payment-block h3 { margin: 0; color: var(--admin-brown-900); font-family: Georgia, 'Times New Roman', serif; font-size: 20px; font-weight: 400; }
+.aonline-warning { color: #855a18; font-size: 11px; line-height: 1.8; }
+.aonline-instructions { margin-top: 18px; padding: 14px; border: 1px solid var(--admin-line); background: #fffdf9; }
+.aonline-instructions p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.8; }
+.aonline-instructions small { color: var(--admin-muted); font-size: 10px; }
+.aonline-payment-block { display: grid; gap: 9px; margin-top: 20px; padding-top: 17px; border-top: 1px solid var(--admin-line); }
+.aonline-payment-block > p { margin: 0; color: var(--admin-muted); font-size: 11px; line-height: 1.7; overflow-wrap: anywhere; }
+.aonline-payment-block > p strong { color: var(--admin-brown-900); }
+.aonline-proof-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.aonline-proof-actions a { color: var(--admin-brown-700); font-size: 11px; text-decoration: underline; }
+.aonline-review { display: grid; gap: 12px; margin-top: 12px; padding: 14px; border: 1px solid #dec9a6; background: #fbf2df; }
+.aonline-review-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+@media (max-width: 800px) { .aonline-card-heading { flex-direction: column; } .aonline-statuses { justify-content: flex-start; } .aonline-header-actions { justify-content: flex-start; } }
+@media (max-width: 500px) { .aonline-customer-grid { grid-template-columns: 1fr; } .aonline-address { grid-column: auto; } .aonline-item { flex-direction: column; gap: 7px; } .aonline-review-actions { flex-direction: column; } .aonline-review-actions button { width: 100%; } }

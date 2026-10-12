@@ -352,6 +352,9 @@ export default function AdminTransactionsPage() {
           <button className="admin-nav-item active" aria-current="page" type="button">
             <span>▤</span> Pesanan &amp; Transaksi
           </button>
+          <button className="admin-nav-item" onClick={() => navigate('/admin/online-orders')} type="button">
+            <span>▤</span> Pesanan Online
+          </button>
           <button className="admin-nav-item" onClick={() => navigate('/admin/products')} type="button">
             <span>◇</span> Produk &amp; Stok
           </button>
