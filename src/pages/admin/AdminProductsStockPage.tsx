@@ -874,11 +874,10 @@ async function handlePhotoUpload(
           </button>
           <button
             className="admin-nav-item"
-            disabled
-            title="Modul transaksi akan dibuat berikutnya"
+            type="button"
+            onClick={() => navigate('/admin/transactions')}
           >
-            <span>▤</span> Pesanan & Transaksi
-            <small className="admin-nav-soon">Nanti</small>
+            <span>▤</span> Pesanan &amp; Transaksi
           </button>
           <button className="admin-nav-item active" aria-current="page">
             <span>◇</span> Produk & Stok

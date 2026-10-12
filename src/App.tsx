@@ -1,4 +1,5 @@
 
+import AdminTransactionsPage from './pages/admin/AdminTransactionsPage'
 import AdminProductsStockPage from './pages/admin/AdminProductsStockPage'
 import AdminLoginPage from './pages/admin/AdminLoginPage'
 import AdminDashboardPage from './pages/admin/AdminDashboardPage'
@@ -629,6 +630,7 @@ function AppRoutes() {
       <Route path="/admin/login" element={<AdminLoginPage />} />
 <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
 <Route path="/admin/products" element={<AdminProductsStockPage />}/>
+<Route path="/admin/transactions" element={<AdminTransactionsPage />}/>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )
