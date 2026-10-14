@@ -1,0 +1,99 @@
+.admin-sidebar-nav.admin-sidebar-nav-grouped {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #76553d transparent;
+}
+
+.admin-sidebar-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.admin-sidebar-group .admin-sidebar-caption {
+  margin: 0 0 5px 11px;
+  color: #a8a19a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.admin-sidebar-group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.admin-sidebar-group .admin-nav-item {
+  width: 100%;
+  flex: 0 0 auto;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.admin-sidebar-group .admin-nav-item:hover {
+  border-color: #654832;
+  background: #3a281d;
+}
+
+.admin-sidebar-group .admin-nav-item.active:hover {
+  background: var(--admin-brown-800, #4b3223);
+}
+
+.admin-sidebar-brand {
+  text-decoration: none;
+}
+
+/* Ikon SVG memiliki ukuran dan posisi yang konsisten untuk semua menu. */
+.admin-sidebar .admin-nav-icon {
+  display: inline-flex;
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  color: #c6ab90;
+  line-height: 1;
+}
+
+.admin-sidebar .admin-nav-icon svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+}
+
+.admin-sidebar .admin-nav-label {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.admin-sidebar .admin-logout-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+@media (max-width: 680px) {
+  .admin-sidebar-nav.admin-sidebar-nav-grouped {
+    display: flex;
+    grid-template-columns: none;
+    gap: 12px;
+    overflow: visible;
+  }
+
+  .admin-sidebar-group .admin-nav-item {
+    min-height: 40px;
+  }
+}

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
 import './Admin.css'
+import AdminSidebar from './AdminSidebar'
 
 type InventoryVariant = {
   id: string
@@ -339,31 +340,7 @@ export default function AdminTransactionsPage() {
 
   return (
     <main className="admin-shell">
-      <aside className="admin-sidebar">
-        <Link to="/admin/dashboard" className="admin-sidebar-brand">
-          <span className="admin-logo-placeholder">LOGO</span>
-          <span>ONONAN<strong>BATIK</strong></span>
-        </Link>
-        <p className="admin-sidebar-caption">MENU UTAMA</p>
-        <nav className="admin-sidebar-nav" aria-label="Navigasi admin">
-          <button className="admin-nav-item" onClick={() => navigate('/admin/dashboard')} type="button">
-            <span>▦</span> Dashboard
-          </button>
-          <button className="admin-nav-item active" aria-current="page" type="button">
-            <span>▤</span> Pesanan &amp; Transaksi
-          </button>
-          <button className="admin-nav-item" onClick={() => navigate('/admin/online-orders')} type="button">
-            <span>▤</span> Pesanan Online
-          </button>
-          <button className="admin-nav-item" onClick={() => navigate('/admin/products')} type="button">
-            <span>◇</span> Produk &amp; Stok
-          </button>
-          <button className="admin-nav-item" disabled title="Modul laporan akan dibuat berikutnya" type="button">
-            <span>▥</span> Laporan Penjualan <small className="admin-nav-soon">Nanti</small>
-          </button>
-        </nav>
-        <button className="admin-logout-button" type="button" onClick={handleLogout}>↪ Keluar</button>
-      </aside>
+      <AdminSidebar activeItem="offline" onLogout={handleLogout} />
 
       <section className="admin-main">
         <header className="admin-topbar admin-print-hide">

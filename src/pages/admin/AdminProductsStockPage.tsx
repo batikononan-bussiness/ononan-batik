@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
 import './Admin.css'
+import AdminSidebar from './AdminSidebar'
 
 type Category = {
   id: string
@@ -852,54 +853,33 @@ async function handlePhotoUpload(
     navigate('/admin/login', { replace: true })
   }
 
+  // Peringatan dihitung dari stok saat ini dan batas minimum per varian.
+  // Hanya produk dan varian aktif yang ditampilkan.
+  const stockAlerts = products
+    .filter((product) => product.is_active)
+    .flatMap((product) =>
+      product.variants
+        .filter(
+          (variant) =>
+            variant.is_active &&
+            Number(variant.stock_quantity) <= Number(variant.low_stock_threshold),
+        )
+        .map((variant) => ({
+          productName: product.name,
+          variantName: variant.variant_name,
+          sku: variant.sku,
+          stock: Number(variant.stock_quantity),
+          threshold: Number(variant.low_stock_threshold),
+        })),
+    )
+    .sort((a, b) => a.stock - b.stock || a.productName.localeCompare(b.productName, 'id'))
+
+  const outOfStockCount = stockAlerts.filter((item) => item.stock <= 0).length
+  const lowStockCount = stockAlerts.filter((item) => item.stock > 0).length
+
   return (
     <main className="admin-shell">
-      <aside className="admin-sidebar">
-        <Link to="/admin/dashboard" className="admin-sidebar-brand">
-          <span className="admin-logo-placeholder">LOGO</span>
-          <span>
-            ONONAN
-            <strong>BATIK</strong>
-          </span>
-        </Link>
-
-        <p className="admin-sidebar-caption">MENU UTAMA</p>
-
-        <nav className="admin-sidebar-nav" aria-label="Navigasi admin">
-          <button
-            className="admin-nav-item"
-            onClick={() => navigate('/admin/dashboard')}
-          >
-            <span>▦</span> Dashboard
-          </button>
-          <button
-            className="admin-nav-item"
-            type="button"
-            onClick={() => navigate('/admin/transactions')}
-          >
-            <span>▤</span> Pesanan &amp; Transaksi
-          </button>
-          <button className="admin-nav-item active" aria-current="page">
-            <span>◇</span> Produk & Stok
-          </button>
-          <button
-            className="admin-nav-item"
-            disabled
-            title="Modul laporan akan dibuat berikutnya"
-          >
-            <span>▥</span> Laporan Penjualan
-            <small className="admin-nav-soon">Nanti</small>
-          </button>
-        </nav>
-
-        <button
-          className="admin-logout-button"
-          type="button"
-          onClick={handleLogout}
-        >
-          ↪ Keluar
-        </button>
-      </aside>
+      <AdminSidebar activeItem="products" onLogout={handleLogout} />
 
       <section className="admin-main">
         <header className="admin-topbar">
@@ -923,6 +903,48 @@ async function handlePhotoUpload(
             {pageError}
           </div>
         )}
+
+        <section className="admin-stock-alert-panel" aria-label="Peringatan stok">
+          <div className="admin-stock-alert-header">
+            <div>
+              <p className="admin-eyebrow">PERHATIAN STOK</p>
+              <h2>Notifikasi stok</h2>
+              <p className="admin-stock-alert-description">
+                Peringatan berdasarkan stok varian aktif dan batas minimum yang ditetapkan.
+              </p>
+            </div>
+            <div className="admin-stock-alert-counts" aria-label="Jumlah peringatan stok">
+              <span className="admin-stock-alert-badge is-empty">{outOfStockCount} habis</span>
+              <span className="admin-stock-alert-badge is-low">{lowStockCount} menipis</span>
+            </div>
+          </div>
+
+          {loading ? (
+            <p className="admin-stock-alert-empty">Memeriksa data stok...</p>
+          ) : stockAlerts.length === 0 ? (
+            <p className="admin-stock-alert-empty">
+              Tidak ada varian aktif yang memerlukan peringatan stok saat ini.
+            </p>
+          ) : (
+            <div className="admin-stock-alert-list">
+              {stockAlerts.map((item) => (
+                <div className="admin-stock-alert-row" key={`${item.productName}-${item.variantName}`}>
+                  <div className="admin-stock-alert-product">
+                    <strong>{item.productName}</strong>
+                    <span>{item.variantName}{item.sku ? ` · SKU ${item.sku}` : ''}</span>
+                  </div>
+                  <span className={`admin-stock-alert-status ${item.stock <= 0 ? 'is-empty' : 'is-low'}`}>
+                    {item.stock <= 0 ? 'Stok habis' : 'Stok menipis'}
+                  </span>
+                  <div className="admin-stock-alert-quantity">
+                    <strong>{item.stock} unit</strong>
+                    <span>Batas minimum: {item.threshold}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
 
         <section className="admin-management-card">
           <div className="admin-section-heading">

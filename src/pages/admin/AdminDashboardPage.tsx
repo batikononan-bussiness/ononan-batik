@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
 import './Admin.css'
+import AdminSidebar from './AdminSidebar'
 
 type DashboardSummary = {
   todaySales: number
@@ -216,14 +217,6 @@ export default function AdminDashboardPage() {
     )
   }
 
-  const menuItems = [
-    'Dashboard',
-    'Pesanan & Transaksi',
-    'Produk & Stok',
-    'Laporan Penjualan',
-    'Pengaturan Toko',
-  ]
-
   const statItems = [
     ['Omzet Hari Ini', formatRupiah(summary.todaySales)],
     ['Pesanan Perlu Diperiksa', String(summary.pendingOrders)],
@@ -233,55 +226,7 @@ export default function AdminDashboardPage() {
 
   return (
     <main className="admin-shell">
-      <aside className="admin-sidebar">
-        <a href="/admin/dashboard" className="admin-sidebar-brand">
-          <span className="admin-logo-placeholder">LOGO</span>
-          <span>
-            ONONAN
-            <strong>BATIK</strong>
-          </span>
-        </a>
-
-        <p className="admin-sidebar-caption">MENU UTAMA</p>
-
-        <nav className="admin-sidebar-nav" aria-label="Navigasi admin">
-          {menuItems.map((item, index) => (
-            
-<button
-  key={item}
-  type="button"
-  className={`admin-nav-item ${index === 0 ? 'active' : ''}`}
-  disabled={index !== 0 && index !== 2}
-  onClick={() => {
-    if (index === 0) navigate('/admin/dashboard')
-    if (index === 2) navigate('/admin/products')
-  }}
-  title={
-    index === 0
-      ? 'Dashboard'
-      : index === 2
-        ? 'Kelola produk dan stok'
-        : 'Modul ini akan dibuat pada tahap berikutnya'
-  }
->
-  <span>{['▦', '▤', '◇', '▥', '⚙'][index]}</span>
-  {item}
-  {index !== 0 && index !== 2 && (
-    <small className="admin-nav-soon">Nanti</small>
-  )}
-</button>
-
-          ))}
-        </nav>
-
-        <button
-          className="admin-logout-button"
-          type="button"
-          onClick={handleLogout}
-        >
-          ↪ Keluar
-        </button>
-      </aside>
+      <AdminSidebar activeItem="dashboard" onLogout={handleLogout} />
 
       <section className="admin-main">
         <header className="admin-topbar">

@@ -1260,3 +1260,142 @@
   .admin-receipt-print .admin-stock-table th,
   .admin-receipt-print .admin-stock-table td { padding: 7px 5px !important; color: #000 !important; font-size: 9pt !important; }
 }
+
+
+/* Peringatan stok menipis dan stok habis di halaman Produk & Stok */
+.admin-stock-alert-panel {
+  margin-bottom: 20px;
+  padding: clamp(18px, 2.5vw, 26px);
+  border: 1px solid var(--admin-line, #e5d9cc);
+  background: #fffaf4;
+}
+
+.admin-stock-alert-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+
+.admin-stock-alert-header h2 {
+  margin: 0;
+  color: var(--admin-brown-950, #251811);
+  font-size: clamp(20px, 2vw, 25px);
+  font-weight: 500;
+}
+
+.admin-stock-alert-description {
+  margin: 7px 0 0;
+  color: var(--admin-muted, #88796b);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.admin-stock-alert-counts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+.admin-stock-alert-badge,
+.admin-stock-alert-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.admin-stock-alert-badge.is-empty,
+.admin-stock-alert-status.is-empty {
+  border-color: #e8c0b8;
+  background: #f9e7e2;
+  color: #8d3327;
+}
+
+.admin-stock-alert-badge.is-low,
+.admin-stock-alert-status.is-low {
+  border-color: #e8d1a5;
+  background: #fbf1da;
+  color: #79551a;
+}
+
+.admin-stock-alert-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--admin-line, #e5d9cc);
+}
+
+.admin-stock-alert-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--admin-line, #e5d9cc);
+}
+
+.admin-stock-alert-product strong,
+.admin-stock-alert-product span,
+.admin-stock-alert-quantity strong,
+.admin-stock-alert-quantity span {
+  display: block;
+}
+
+.admin-stock-alert-product strong,
+.admin-stock-alert-quantity strong {
+  color: var(--admin-brown-950, #251811);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.admin-stock-alert-product span,
+.admin-stock-alert-quantity span {
+  margin-top: 3px;
+  color: var(--admin-muted, #88796b);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.admin-stock-alert-quantity {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.admin-stock-alert-empty {
+  margin: 0;
+  padding: 24px 12px;
+  background: #f8f1e9;
+  color: var(--admin-muted, #88796b);
+  font-size: 12px;
+  line-height: 1.7;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .admin-stock-alert-header {
+    flex-direction: column;
+  }
+
+  .admin-stock-alert-counts {
+    justify-content: flex-start;
+  }
+
+  .admin-stock-alert-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+  }
+
+  .admin-stock-alert-product {
+    grid-column: 1 / -1;
+  }
+
+  .admin-stock-alert-quantity {
+    text-align: right;
+  }
+}

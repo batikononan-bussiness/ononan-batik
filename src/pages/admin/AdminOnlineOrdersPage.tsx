@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
 import './Admin.css'
 import './AdminOnlineOrders.css'
+import AdminSidebar from './AdminSidebar'
 
 type OrderItem = {
   id: string
@@ -214,20 +215,7 @@ export default function AdminOnlineOrdersPage() {
 
   return (
     <main className="admin-shell">
-      <aside className="admin-sidebar">
-        <button className="admin-sidebar-brand aonline-brand-button" onClick={() => navigate('/admin/dashboard')} type="button" aria-label="Ke dashboard">
-          <span className="admin-logo-placeholder">LOGO</span><span>ONONAN<strong>BATIK</strong></span>
-        </button>
-        <p className="admin-sidebar-caption">MENU UTAMA</p>
-        <nav className="admin-sidebar-nav" aria-label="Navigasi admin">
-          <button className="admin-nav-item" onClick={() => navigate('/admin/dashboard')} type="button"><span>▦</span> Dashboard</button>
-          <button className="admin-nav-item" onClick={() => navigate('/admin/transactions')} type="button"><span>▤</span> Transaksi Offline</button>
-          <button className="admin-nav-item active" aria-current="page" type="button"><span>▤</span> Pesanan Online</button>
-          <button className="admin-nav-item" onClick={() => navigate('/admin/products')} type="button"><span>◇</span> Produk & Stok</button>
-          <button className="admin-nav-item" disabled title="Modul laporan akan dibuat berikutnya" type="button"><span>▥</span> Laporan Penjualan<small className="admin-nav-soon">Nanti</small></button>
-        </nav>
-        <button className="admin-logout-button" type="button" onClick={async () => { await supabase.auth.signOut(); navigate('/admin/login', { replace: true }) }}>↪ Keluar</button>
-      </aside>
+      <AdminSidebar activeItem="online" onLogout={async () => { await supabase.auth.signOut(); navigate('/admin/login', { replace: true }) }} />
 
       <section className="admin-main">
         <header className="admin-topbar aonline-topbar">

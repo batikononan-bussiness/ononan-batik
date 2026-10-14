@@ -4,6 +4,7 @@ import AdminProductsStockPage from './pages/admin/AdminProductsStockPage'
 import AdminLoginPage from './pages/admin/AdminLoginPage'
 import AdminDashboardPage from './pages/admin/AdminDashboardPage'
 import AdminOnlineOrdersPage from './pages/admin/AdminOnlineOrdersPage'
+import AdminReportsPage from './pages/admin/AdminReportsPage'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import {
   BrowserRouter,
@@ -1347,6 +1348,7 @@ function AppRoutes() {
 <Route path="/admin/products" element={<AdminProductsStockPage />}/>
 <Route path="/admin/transactions" element={<AdminTransactionsPage />} />
       <Route path="/admin/online-orders" element={<AdminOnlineOrdersPage />} />
+      <Route path="/admin/reports" element={<AdminReportsPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )

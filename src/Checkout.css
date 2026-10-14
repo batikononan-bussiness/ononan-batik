@@ -347,3 +347,38 @@
   .online-receipt-header, .online-receipt-total-list, .online-receipt-payment-meta { break-inside: avoid; }
 }
 
+/* Memperjelas tombol Kembali ke Katalog */
+.checkout-summary .button-secondary.checkout-submit {
+  color: #342319;
+  background: transparent;
+  border: 1px solid #98704e;
+}
+
+.checkout-summary .button-secondary.checkout-submit:hover {
+  color: #251811;
+  background: #f0e4d7;
+}
+
+/* Memperjelas tombol sekunder di riwayat pesanan */
+.customer-history-panel .button-secondary {
+  color: #342319;
+  background: transparent;
+  border: 1px solid #98704e;
+}
+
+.customer-history-panel .button-secondary:hover {
+  color: #251811;
+  background: #f0e4d7;
+}
+
+/* Perbaikan tombol di halaman pesanan berhasil */
+.checkout-created .checkout-tracking-actions .button-secondary {
+  color: #342319 !important;
+  background: #fffaf4 !important;
+  border: 1px solid #98704e !important;
+}
+
+.checkout-created .checkout-tracking-actions .button-secondary:hover {
+  color: #251811 !important;
+  background: #f0e4d7 !important;
+}
