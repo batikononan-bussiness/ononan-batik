@@ -97,3 +97,19 @@
     min-height: 40px;
   }
 }
+
+.admin-sidebar-brand {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.admin-sidebar-logo-image {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 68px;
+  object-fit: contain;
+  object-position: left center;
+}

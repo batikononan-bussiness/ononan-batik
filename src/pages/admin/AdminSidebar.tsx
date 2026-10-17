@@ -107,12 +107,12 @@ export default function AdminSidebar({ activeItem, onLogout }: Props) {
   return (
     <aside className="admin-sidebar">
       <Link to="/admin/dashboard" className="admin-sidebar-brand">
-        <span className="admin-logo-placeholder">LOGO</span>
-        <span>
-          ONONAN
-          <strong>BATIK</strong>
-        </span>
-      </Link>
+  <img
+    className="admin-sidebar-logo-image"
+    src="/images/ononan-batik-logo.png"
+    alt="Logo Ononan Batik"
+  />
+</Link>
 
       <nav className="admin-sidebar-nav admin-sidebar-nav-grouped" aria-label="Navigasi admin">
         {menuGroups.map((group) => (

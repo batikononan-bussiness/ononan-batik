@@ -834,3 +834,43 @@
   color: var(--muted);
   opacity: 1;
 }
+
+.brand-logo-image {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 250px;
+  max-height: 68px;
+  object-fit: contain;
+}
+
+/* Background foto hanya untuk area hero */
+.home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  box-sizing: border-box;
+  background-image:
+    linear-gradient(
+      90deg,
+      rgba(37, 24, 17, 0.82),
+      rgba(37, 24, 17, 0.42)
+    ),
+    url("/images/ononan-hero.jpg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* Tulisan berada di atas foto */
+.hero-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 680px;
+}
+
+/* Hilangkan kotak placeholder lama */
+.hero-art {
+  display: none;
+}

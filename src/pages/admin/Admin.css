@@ -171,11 +171,18 @@
   justify-content: space-between;
   padding: clamp(24px, 5vw, 65px);
   border-left: 1px solid #62452f;
+
   background-color: var(--admin-brown-800);
-  background-image: url("/images/admin-login.jpg");
+  background-image:
+    linear-gradient(
+      rgba(52, 35, 25, 0.55),
+      rgba(52, 35, 25, 0.55)
+    ),
+    url("/images/ononan-hero-admin.png");
   background-position: center;
   background-repeat: no-repeat;
   background-size: cover;
+
   color: var(--admin-ivory);
 }
 
@@ -1398,4 +1405,13 @@
   .admin-stock-alert-quantity {
     text-align: right;
   }
+}
+
+.admin-login-logo-image {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 240px;
+  max-height: 68px;
+  object-fit: contain;
 }

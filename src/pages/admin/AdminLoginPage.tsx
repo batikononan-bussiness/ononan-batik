@@ -57,8 +57,11 @@ export default function AdminLoginPage() {
     <main className="admin-login-layout">
       <section className="admin-login-form-side">
         <Link to="/" className="admin-login-brand">
-          <span className="admin-logo-placeholder">LOGO</span>
-          <span>ONONAN <strong>BATIK</strong></span>
+          <img
+            className="admin-login-logo-image"
+            src="/images/ononan-batik-logo.png"
+            alt="Logo Ononan Batik"
+          />
         </Link>
 
         <div className="admin-login-card">
@@ -126,12 +129,7 @@ export default function AdminLoginPage() {
         <div className="admin-login-art-label">
           <span className="admin-eyebrow">ONONAN BATIK</span>
           <h2>Merawat tradisi, mengelola usaha dengan lebih baik.</h2>
-          <p>
-            Area background khusus untuk foto pilihan Ononan Batik.
-            Gambar dapat ditambahkan nanti.
-          </p>
         </div>
-        <span className="admin-art-caption">AREA BACKGROUND LOGIN</span>
       </aside>
     </main>
   )

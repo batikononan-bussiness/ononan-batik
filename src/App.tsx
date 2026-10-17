@@ -13,6 +13,7 @@ import {
   Route,
   Routes,
   useSearchParams,
+  useNavigate,
 } from 'react-router-dom'
 import './App.css'
 import './Checkout.css'
@@ -80,6 +81,48 @@ function forgetCustomerOrder(orderNumber: string) {
   }
 }
 
+
+type CustomerCartLine = {
+  product_id: string
+  variant_id: string
+  quantity: number
+  requested_size: string
+}
+
+const CUSTOMER_CART_STORAGE_KEY = 'ononan-batik-customer-cart-v1'
+const CUSTOMER_CART_UPDATED_EVENT = 'ononan-batik-cart-updated'
+
+function readCustomerCart(): CustomerCartLine[] {
+  try {
+    const raw = window.localStorage.getItem(CUSTOMER_CART_STORAGE_KEY)
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((item): item is CustomerCartLine => Boolean(
+      item && typeof item === 'object' &&
+      typeof item.product_id === 'string' && item.product_id.length > 0 &&
+      typeof item.variant_id === 'string' && item.variant_id.length > 0 &&
+      Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 99 &&
+      typeof item.requested_size === 'string' && item.requested_size.trim().length > 0
+    )).slice(0, 30)
+  } catch {
+    return []
+  }
+}
+
+function saveCustomerCart(lines: CustomerCartLine[]) {
+  try {
+    window.localStorage.setItem(CUSTOMER_CART_STORAGE_KEY, JSON.stringify(lines))
+    window.dispatchEvent(new Event(CUSTOMER_CART_UPDATED_EVENT))
+  } catch (error) {
+    console.warn('Keranjang tidak dapat disimpan di browser ini.', error)
+  }
+}
+
+function countCustomerCartItems() {
+  return readCustomerCart().reduce((total, line) => total + line.quantity, 0)
+}
+
 type SocialType = 'instagram' | 'facebook' | 'whatsapp'
 
 function SocialIcon({ type }: { type: SocialType }) {
@@ -114,17 +157,29 @@ function SocialIcon({ type }: { type: SocialType }) {
 
 function Brand() {
   return (
-    <Link className="brand" to="/" aria-label="Ononan Batik - Beranda">
-      <span className="brand-logo">LOGO</span>
-      <span className="brand-name">
-        ONONAN <strong>BATIK</strong>
-      </span>
+    <Link
+      className="brand"
+      to="/"
+      aria-label="Ononan Batik - Beranda"
+    >
+      <img
+        className="brand-logo-image"
+        src="/images/ononan-batik-logo.png"
+        alt="Logo Ononan Batik"
+      />
     </Link>
   )
 }
 
 function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [cartCount, setCartCount] = useState(() => countCustomerCartItems())
+
+  useEffect(() => {
+    const syncCartCount = () => setCartCount(countCustomerCartItems())
+    window.addEventListener(CUSTOMER_CART_UPDATED_EVENT, syncCartCount)
+    return () => window.removeEventListener(CUSTOMER_CART_UPDATED_EVENT, syncCartCount)
+  }, [])
 
   const closeMenu = () => setMenuOpen(false)
 
@@ -155,6 +210,9 @@ function SiteHeader() {
           </NavLink>
           <NavLink to="/best-seller" onClick={closeMenu}>
             Best Seller
+          </NavLink>
+          <NavLink to="/keranjang" onClick={closeMenu}>
+            Keranjang{cartCount > 0 ? ` (${cartCount})` : ''}
           </NavLink>
           <NavLink to="/pesanan-saya" onClick={closeMenu}>
             Pesanan Saya
@@ -379,6 +437,23 @@ function CatalogPage({ bestSeller = false }: { bestSeller?: boolean }) {
     }
   }, [bestSeller])
 
+  // Kelompokkan produk berdasarkan kategori yang dipilih admin.
+  // Produk tanpa kategori tetap ditampilkan dalam kelompok tersendiri.
+  const productsByCategory = products.reduce<
+    Array<{ categoryName: string; products: CatalogProduct[] }>
+  >((groups, product) => {
+    const categoryName = product.category?.name?.trim() || 'Koleksi Lainnya'
+    const existingGroup = groups.find((group) => group.categoryName === categoryName)
+
+    if (existingGroup) {
+      existingGroup.products.push(product)
+    } else {
+      groups.push({ categoryName, products: [product] })
+    }
+
+    return groups
+  }, []).sort((a, b) => a.categoryName.localeCompare(b.categoryName, 'id'))
+
   return (
     <PageLayout>
       <section className="page-intro">
@@ -432,8 +507,31 @@ function CatalogPage({ bestSeller = false }: { bestSeller?: boolean }) {
           </p>
         </section>
       ) : (
-        <section className="product-grid">
-          {products.map((product) => {
+        <div
+          className="catalog-category-list"
+          style={{ display: 'flex', flexDirection: 'column', gap: '48px' }}
+        >
+          {productsByCategory.map((group) => (
+            <section
+              className="catalog-category-section"
+              key={group.categoryName}
+              aria-label={`Kategori ${group.categoryName}`}
+            >
+              <h2
+                className="catalog-category-heading"
+                style={{
+                  margin: 0,
+                  paddingBottom: '12px',
+                  borderBottom: '1px solid #dfcdbb',
+                  color: '#2b1a12',
+                  fontSize: 'clamp(1.5rem, 2.2vw, 2rem)',
+                  fontWeight: 500,
+                }}
+              >
+                {group.categoryName}
+              </h2>
+              <div className="product-grid">
+                {group.products.map((product) => {
             const variants = product.variants.filter(
               (variant) => variant.is_active,
             )
@@ -543,8 +641,11 @@ function CatalogPage({ bestSeller = false }: { bestSeller?: boolean }) {
                 </div>
               </article>
             )
-          })}
-        </section>
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
       )}
     </PageLayout>
   )
@@ -552,6 +653,7 @@ function CatalogPage({ bestSeller = false }: { bestSeller?: boolean }) {
 
 function OrderPage() {
   const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
   const productId = searchParams.get('produk')
 
   const [product, setProduct] = useState<CatalogProduct | null>(null)
@@ -560,18 +662,12 @@ function OrderPage() {
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [selectedVariantId, setSelectedVariantId] = useState('')
   const [quantity, setQuantity] = useState('1')
-  const [customerName, setCustomerName] = useState('')
-  const [customerPhone, setCustomerPhone] = useState('')
-  const [customerAddress, setCustomerAddress] = useState('')
-  const [paymentMethod, setPaymentMethod] = useState<OnlinePaymentMethod>('bank_transfer')
-  const [notes, setNotes] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-  const [createdOrder, setCreatedOrder] = useState<CreatedOnlineOrder | null>(null)
+  const [requestedSize, setRequestedSize] = useState('')
 
   useEffect(() => {
     let cancelled = false
-    setCreatedOrder(null)
     setSubmitError(null)
+    setRequestedSize('')
 
     if (!productId) {
       setProduct(null)
@@ -626,7 +722,7 @@ function OrderPage() {
       )[0]
     : null
 
-  async function handleCreateOrder(event: FormEvent<HTMLFormElement>) {
+  function handleAddToCart(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitError(null)
 
@@ -635,99 +731,60 @@ function OrderPage() {
       return
     }
     if (!Number.isInteger(numericQuantity) || numericQuantity < 1 || numericQuantity > 99) {
-      setSubmitError('Jumlah produk harus berupa bilangan bulat antara 1 dan 99.')
+      setSubmitError('Jumlah harus berupa bilangan bulat antara 1 dan 99.')
       return
     }
-    if (numericQuantity > selectedVariant.stock_quantity) {
-      setSubmitError(`Stok tersisa hanya ${selectedVariant.stock_quantity} unit. Kurangi jumlah pesanan.`)
+    if (!requestedSize.trim()) {
+      setSubmitError('Isi ukuran yang diinginkan, atau tulis “Sesuai ukuran produk” jika mengikuti deskripsi katalog.')
       return
     }
 
-    setSubmitting(true)
-    try {
-      const result = await createOnlineOrder({
-        items: [{ variant_id: selectedVariant.id, quantity: numericQuantity }],
-        customer_name: customerName.trim(),
-        customer_phone: customerPhone.trim(),
-        customer_address: customerAddress.trim(),
-        payment_method: paymentMethod,
-        notes: notes.trim() || null,
-      })
+    const existing = readCustomerCart()
+    const quantityAlreadyInCart = existing
+      .filter((line) => line.variant_id === selectedVariant.id)
+      .reduce((total, line) => total + line.quantity, 0)
+    if (quantityAlreadyInCart + numericQuantity > selectedVariant.stock_quantity) {
+      setSubmitError(`Keranjang sudah berisi ${quantityAlreadyInCart} unit varian ini, sedangkan stok tersedia ${selectedVariant.stock_quantity}. Kurangi jumlah sebelum menambahkan.`)
+      return
+    }
 
-      if (result.error || !result.data) {
-        setSubmitError(result.error || 'Pesanan belum berhasil dibuat. Silakan coba kembali.')
+    const sameLineIndex = existing.findIndex((line) =>
+      line.product_id === product.id &&
+      line.variant_id === selectedVariant.id &&
+      line.requested_size.trim().toLocaleLowerCase('id-ID') === requestedSize.trim().toLocaleLowerCase('id-ID'),
+    )
+
+    let next: CustomerCartLine[]
+    if (sameLineIndex >= 0) {
+      next = existing.map((line, index) => index === sameLineIndex
+        ? { ...line, quantity: line.quantity + numericQuantity }
+        : line)
+    } else {
+      if (existing.length >= 30) {
+        setSubmitError('Keranjang maksimal 30 baris produk. Hapus item yang tidak diperlukan terlebih dahulu.')
         return
       }
-      rememberCustomerOrder(
-        result.data.order_number,
-        result.data.customer_access_token,
-        new Date().toISOString(),
-      )
-      setCreatedOrder(result.data)
-    } catch (err) {
-      console.error('Checkout online gagal:', err)
-      setSubmitError('Terjadi gangguan saat membuat pesanan. Periksa koneksi lalu coba lagi.')
-    } finally {
-      setSubmitting(false)
+      next = [...existing, {
+        product_id: product.id,
+        variant_id: selectedVariant.id,
+        quantity: numericQuantity,
+        requested_size: requestedSize.trim(),
+      }]
     }
+
+    saveCustomerCart(next)
+    navigate('/keranjang')
   }
 
   return (
     <PageLayout>
       <section className="page-intro">
-        <p className="eyebrow">PEMESANAN ONLINE</p>
-        <h1>Pesan batik pilihan Anda.</h1>
-        <p>Pilih varian, isi informasi pengiriman, lalu buat pesanan Anda.</p>
+        <p className="eyebrow">PILIH PRODUK</p>
+        <h1>Pilih batik untuk keranjang Anda.</h1>
+        <p>Pilih motif, jumlah, dan ukuran yang diinginkan. Anda bisa menambahkan produk lain sebelum membuat satu pesanan.</p>
       </section>
 
-      {createdOrder ? (
-        <section className="information-panel order-panel checkout-created" role="status">
-          <span className="panel-kicker">PESANAN BERHASIL DIBUAT</span>
-          <h2>Terima kasih, pesanan Anda tercatat.</h2>
-          <p>Catat nomor pesanan berikut untuk komunikasi dengan admin Ononan Batik.</p>
-          <div className="checkout-notice success">
-            Pesanan belum lunas. Jangan melakukan transfer dahulu karena ongkos kirim dan instruksi pembayaran masih perlu dikonfirmasi admin.
-          </div>
-          <div className="checkout-status-row">
-            <span>Nomor pesanan</span>
-            <strong>{createdOrder.order_number}</strong>
-          </div>
-          <div className="checkout-status-row">
-            <span>Status pembayaran</span>
-            <strong>Menunggu pembayaran</strong>
-          </div>
-          <div className="checkout-status-row">
-            <span>Metode pembayaran pilihan</span>
-            <strong>{paymentMethod === 'qris' ? 'QRIS' : 'Transfer bank'}</strong>
-          </div>
-          <div className="checkout-status-row">
-            <span>Subtotal produk</span>
-            <strong>{formatRupiah(Number(createdOrder.subtotal))}</strong>
-          </div>
-          <div className="checkout-status-row">
-            <span>Ongkos kirim</span>
-            <strong>Belum dikonfirmasi</strong>
-          </div>
-          <div className="checkout-status-row">
-            <span>Reservasi stok sampai</span>
-            <strong>{new Date(createdOrder.stock_reserved_until).toLocaleString('id-ID')}</strong>
-          </div>
-          <p className="checkout-expiry">
-            Simpan tautan rahasia ini. Tautan digunakan untuk melihat status pesanan dan mengirim bukti pembayaran; jangan membagikannya kepada orang lain.
-          </p>
-          <div className="checkout-tracking-actions">
-            <Link
-              className="button button-primary"
-              rel="noreferrer"
-              to={`/pesanan/lacak?nomor=${encodeURIComponent(createdOrder.order_number)}&token=${encodeURIComponent(createdOrder.customer_access_token)}`}
-            >
-              Lacak Pesanan & Kirim Bukti Pembayaran
-            </Link>
-            <Link className="button button-secondary" to="/pesanan-saya">Pesanan Saya</Link>
-            <Link className="button button-secondary" to="/katalog">Kembali ke katalog</Link>
-          </div>
-        </section>
-      ) : loading ? (
+      {loading ? (
         <section className="information-panel order-panel" role="status">
           <p>Memuat informasi produk...</p>
         </section>
@@ -741,8 +798,11 @@ function OrderPage() {
         <section className="information-panel order-panel">
           <span className="panel-kicker">PILIH PRODUK</span>
           <h2>Mulai dengan memilih produk.</h2>
-          <p>Buka katalog dan tekan Pesan Sekarang pada produk yang ingin dipesan.</p>
-          <Link className="button button-primary" to="/katalog">Buka katalog</Link>
+          <p>Buka katalog dan tekan Pesan Sekarang pada produk yang ingin dimasukkan ke keranjang.</p>
+          <div className="customer-history-actions">
+            <Link className="button button-primary" to="/katalog">Buka Katalog</Link>
+            <Link className="button button-secondary" to="/keranjang">Lihat Keranjang ({countCustomerCartItems()})</Link>
+          </div>
         </section>
       ) : variants.length === 0 || !variants.some((variant) => variant.stock_quantity > 0) ? (
         <section className="information-panel order-panel">
@@ -752,9 +812,9 @@ function OrderPage() {
           <Link className="button button-primary" to="/katalog">Pilih produk lain</Link>
         </section>
       ) : (
-        <form className="checkout-form" onSubmit={handleCreateOrder}>
+        <form className="checkout-form" onSubmit={handleAddToCart}>
           <div className="checkout-form-fields information-panel order-panel">
-            <span className="panel-kicker">DATA PEMESANAN</span>
+            <span className="panel-kicker">DETAIL PRODUK</span>
             <div className="checkout-product-heading">
               {mainImage ? (
                 <img src={getProductImageUrl(mainImage.storage_path)} alt={mainImage.alt_text || product.name} />
@@ -767,7 +827,10 @@ function OrderPage() {
               <div>
                 <h2>{product.name}</h2>
                 <p>{product.category?.name || 'Koleksi Batik'}</p>
-                <p>{product.description || 'Informasi produk dari katalog Ononan Batik.'}</p>
+                <div className="checkout-product-details">
+                  <span className="checkout-product-details-label">KETERANGAN PRODUK</span>
+                  <p>{product.description?.trim() || 'Informasi produk belum tersedia.'}</p>
+                </div>
               </div>
             </div>
 
@@ -777,7 +840,6 @@ function OrderPage() {
                 value={selectedVariant?.id ?? ''}
                 onChange={(event) => { setSelectedVariantId(event.target.value); setQuantity('1'); setSubmitError(null) }}
                 required
-                disabled={submitting}
               >
                 {variants.map((variant) => (
                   <option key={variant.id} value={variant.id} disabled={variant.stock_quantity < 1}>
@@ -798,119 +860,312 @@ function OrderPage() {
                   value={quantity}
                   onChange={(event) => setQuantity(event.target.value)}
                   required
-                  disabled={submitting}
                 />
               </label>
               <div className="checkout-variant-price">
                 <span>Harga satuan</span>
                 <strong>{selectedVariant ? formatRupiah(Number(selectedVariant.price)) : '—'}</strong>
-                <small>Harga final divalidasi kembali oleh database saat pesanan dibuat.</small>
+                <small>Stok dan harga akan divalidasi kembali oleh database saat pesanan dibuat.</small>
               </div>
             </div>
 
             <label className="checkout-field">
-              <span>Nama lengkap *</span>
+              <span>Ukuran yang diinginkan *</span>
               <input
-                value={customerName}
-                onChange={(event) => setCustomerName(event.target.value)}
-                minLength={2}
-                maxLength={120}
-                autoComplete="name"
+                type="text"
+                value={requestedSize}
+                onChange={(event) => setRequestedSize(event.target.value)}
+                maxLength={150}
                 required
-                disabled={submitting}
-                placeholder="Nama penerima pesanan"
+                placeholder="Contoh: 2,1 x 1,1 meter"
               />
-            </label>
-
-            <label className="checkout-field">
-              <span>Nomor WhatsApp *</span>
-              <input
-                type="tel"
-                inputMode="tel"
-                value={customerPhone}
-                onChange={(event) => setCustomerPhone(event.target.value)}
-                minLength={8}
-                maxLength={25}
-                pattern="[0-9+() -]{8,25}"
-                autoComplete="tel"
-                required
-                disabled={submitting}
-                placeholder="Contoh: 081234567890"
-              />
-            </label>
-
-            <label className="checkout-field">
-              <span>Alamat lengkap pengiriman *</span>
-              <textarea
-                value={customerAddress}
-                onChange={(event) => setCustomerAddress(event.target.value)}
-                minLength={10}
-                maxLength={500}
-                autoComplete="street-address"
-                required
-                disabled={submitting}
-                rows={4}
-                placeholder="Nama jalan, nomor rumah, desa/kelurahan, kecamatan, kota/kabupaten, kode pos"
-              />
-            </label>
-
-            <div className="checkout-field">
-              <span>Metode pembayaran yang diinginkan *</span>
-              <div className="checkout-choice">
-                <label>
-                  <input type="radio" name="paymentMethod" value="bank_transfer" checked={paymentMethod === 'bank_transfer'} onChange={() => setPaymentMethod('bank_transfer')} disabled={submitting} />
-                  <span><strong>Transfer bank</strong><br />Instruksi pembayaran menunggu konfirmasi admin.</span>
-                </label>
-                <label>
-                  <input type="radio" name="paymentMethod" value="qris" checked={paymentMethod === 'qris'} onChange={() => setPaymentMethod('qris')} disabled={submitting} />
-                  <span><strong>QRIS</strong><br />QR pembayaran akan diinformasikan setelah dikonfirmasi admin.</span>
-                </label>
-              </div>
-            </div>
-
-            <label className="checkout-field">
-              <span>Catatan pesanan (opsional)</span>
-              <textarea
-                value={notes}
-                onChange={(event) => setNotes(event.target.value)}
-                maxLength={1000}
-                rows={3}
-                disabled={submitting}
-                placeholder="Catatan untuk penjual atau kurir"
-              />
+              <small className="checkout-field-help">
+                Tulis ukuran untuk produk ini. Jika mengikuti ukuran di katalog, tulis “Sesuai ukuran produk”.
+              </small>
             </label>
 
             {submitError && <div className="checkout-page-error" role="alert">{submitError}</div>}
           </div>
 
           <aside className="checkout-summary">
-            <h2>Ringkasan pesanan</h2>
+            <h2>Ringkasan pilihan</h2>
             <div className="checkout-summary-product">
               <strong>{product.name}</strong>
               <span>{selectedVariant?.variant_name || 'Pilih varian'} · {quantity || '0'} unit</span>
             </div>
             <div className="checkout-status-row">
-              <span>Harga satuan</span>
-              <strong>{selectedVariant ? formatRupiah(Number(selectedVariant.price)) : '—'}</strong>
+              <span>Ukuran</span>
+              <strong>{requestedSize.trim() || 'Belum diisi'}</strong>
             </div>
             <div className="checkout-status-row">
-              <span>Subtotal produk</span>
+              <span>Subtotal item</span>
               <strong>{validQuantity ? formatRupiah(subtotal) : 'Periksa jumlah'}</strong>
             </div>
-            <div className="checkout-status-row">
-              <span>Ongkos kirim</span>
-              <strong>Belum dihitung</strong>
-            </div>
-            <div className="checkout-summary-total">
-              <span>Total sementara</span>
-              <strong>{validQuantity ? formatRupiah(subtotal) : '—'}</strong>
-            </div>
             <div className="checkout-notice">
-              Total di atas baru mencakup harga produk. Admin akan mengonfirmasi ongkos kirim dan instruksi pembayaran. Pesanan tidak otomatis dianggap lunas.
+              Ini belum membuat pesanan. Pilihan akan masuk ke keranjang; ongkos kirim dan pembayaran dikonfirmasi setelah Anda checkout.
             </div>
-            <button className="button button-primary checkout-submit" type="submit" disabled={submitting || !selectedVariant || !validQuantity}>
-              {submitting ? 'Membuat pesanan...' : 'Buat Pesanan'}
+            <button className="button button-primary checkout-submit" type="submit" disabled={!selectedVariant || !validQuantity || !requestedSize.trim()}>
+              Tambah ke Keranjang
             </button>
+            <Link className="button button-secondary checkout-submit" to="/keranjang">Lihat Keranjang ({countCustomerCartItems()})</Link>
+            <Link className="button button-secondary checkout-submit" to="/katalog">Kembali ke katalog</Link>
+          </aside>
+        </form>
+      )}
+    </PageLayout>
+  )
+}
+
+function CartPage() {
+  const [lines, setLines] = useState<CustomerCartLine[]>(() => readCustomerCart())
+  const [productsById, setProductsById] = useState<Record<string, CatalogProduct | null>>({})
+  const [loadingProducts, setLoadingProducts] = useState(() => readCustomerCart().length > 0)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [customerName, setCustomerName] = useState('')
+  const [customerPhone, setCustomerPhone] = useState('')
+  const [customerAddress, setCustomerAddress] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState<OnlinePaymentMethod>('bank_transfer')
+  const [notes, setNotes] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [createdOrder, setCreatedOrder] = useState<CreatedOnlineOrder | null>(null)
+  const [submittedItems, setSubmittedItems] = useState<Array<{ productName: string; variantName: string; quantity: number; requestedSize: string }>>([])
+  
+
+  const productIdsKey = [...new Set(lines.map((line) => line.product_id))].sort().join('|')
+
+  useEffect(() => {
+    let cancelled = false
+    if (!productIdsKey) {
+      setProductsById({})
+      setLoadError(null)
+      setLoadingProducts(false)
+      return () => { cancelled = true }
+    }
+
+    const productIds = productIdsKey.split('|')
+    setLoadingProducts(true)
+    setLoadError(null)
+    Promise.all(productIds.map(async (id) => {
+      const result = await fetchPublicProductById(id)
+      return { id, product: result.product, error: result.error }
+    }))
+      .then((results) => {
+        if (cancelled) return
+        setProductsById(Object.fromEntries(results.map((result) => [result.id, result.product])))
+        const firstError = results.find((result) => result.error)?.error
+        setLoadError(firstError || null)
+        setLoadingProducts(false)
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return
+        console.error('Gagal memuat isi keranjang:', err)
+        setLoadError('Detail keranjang belum dapat dimuat. Periksa koneksi lalu muat ulang halaman.')
+        setLoadingProducts(false)
+      })
+
+    return () => { cancelled = true }
+  }, [productIdsKey])
+
+  const displayLines = lines.map((line, index) => {
+    const product = productsById[line.product_id] ?? null
+    const variant = product?.variants.find((item) => item.id === line.variant_id && item.is_active) ?? null
+    const mainImage = product ? [...product.images].sort(
+      (a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order,
+    )[0] : null
+    return { ...line, index, product, variant, mainImage }
+  })
+
+  const variantTotals = new Map<string, number>()
+  for (const line of displayLines) {
+    variantTotals.set(line.variant_id, (variantTotals.get(line.variant_id) ?? 0) + line.quantity)
+  }
+  const stockProblem = displayLines.some((line) => line.variant && (variantTotals.get(line.variant_id) ?? 0) > line.variant.stock_quantity)
+  const unavailableItems = displayLines.some((line) => !line.product || !line.variant)
+  const subtotal = displayLines.reduce((total, line) => total + (line.variant ? Number(line.variant.price) * line.quantity : 0), 0)
+  const cartReady = lines.length > 0 && !loadingProducts && !loadError && !stockProblem && !unavailableItems
+
+  function commitCart(next: CustomerCartLine[]) {
+    saveCustomerCart(next)
+    setLines(next)
+    setSubmitError(null)
+  }
+
+  function updateLineQuantity(index: number, nextQuantity: number) {
+    if (!Number.isInteger(nextQuantity) || nextQuantity < 1 || nextQuantity > 99) return
+    const target = displayLines[index]
+    if (!target?.variant) return
+    const totalForVariant = variantTotals.get(target.variant_id) ?? 0
+    const quantityForOthers = totalForVariant - target.quantity
+    if (quantityForOthers + nextQuantity > target.variant.stock_quantity) {
+      setSubmitError(`Stok untuk ${target.product?.name || 'produk ini'} hanya ${target.variant.stock_quantity} unit. Jumlah di keranjang melebihi stok.`)
+      return
+    }
+    commitCart(lines.map((line, lineIndex) => lineIndex === index ? { ...line, quantity: nextQuantity } : line))
+  }
+
+  function removeLine(index: number) {
+    commitCart(lines.filter((_, lineIndex) => lineIndex !== index))
+  }
+
+  async function handleCreateOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSubmitError(null)
+    if (!cartReady) {
+      setSubmitError('Periksa kembali stok dan ketersediaan setiap produk di keranjang.')
+      return
+    }
+
+    const itemsByVariant = new Map<string, number>()
+    for (const line of displayLines) {
+      itemsByVariant.set(line.variant_id, (itemsByVariant.get(line.variant_id) ?? 0) + line.quantity)
+    }
+    const itemNotes = displayLines.map((line) =>
+      `- ${line.product?.name || 'Produk'} / ${line.variant?.variant_name || 'Varian'} (${line.quantity} unit): ukuran ${line.requested_size}`,
+    ).join('\n')
+    const orderNotes = [
+      `Permintaan ukuran per produk:\n${itemNotes}`,
+      notes.trim() ? `Catatan tambahan pelanggan: ${notes.trim()}` : null,
+    ].filter(Boolean).join('\n\n')
+
+    if (orderNotes.length > 1000) {
+      setSubmitError('Catatan ukuran seluruh produk melebihi batas 1.000 karakter. Kurangi jumlah/baris produk dengan keterangan ukuran yang lebih singkat atau persingkat catatan tambahan.')
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      const result = await createOnlineOrder({
+        items: [...itemsByVariant.entries()].map(([variant_id, quantity]) => ({ variant_id, quantity })),
+        customer_name: customerName.trim(),
+        customer_phone: customerPhone.trim(),
+        customer_address: customerAddress.trim(),
+        payment_method: paymentMethod,
+        notes: orderNotes || null,
+      })
+
+      if (result.error || !result.data) {
+        setSubmitError(result.error || 'Pesanan belum berhasil dibuat. Silakan coba kembali.')
+        return
+      }
+
+      rememberCustomerOrder(result.data.order_number, result.data.customer_access_token, new Date().toISOString())
+      setSubmittedItems(displayLines.map((line) => ({
+        productName: line.product?.name || 'Produk',
+        variantName: line.variant?.variant_name || 'Varian',
+        quantity: line.quantity,
+        requestedSize: line.requested_size,
+      })))
+      saveCustomerCart([])
+      setLines([])
+      setCreatedOrder(result.data)
+    } catch (err) {
+      console.error('Checkout keranjang gagal:', err)
+      setSubmitError('Terjadi gangguan saat membuat pesanan. Periksa koneksi lalu coba lagi.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <PageLayout>
+      <section className="page-intro">
+        <p className="eyebrow">KERANJANG BELANJA</p>
+        <h1>{createdOrder ? 'Pesanan Anda tercatat.' : 'Periksa pilihan batik Anda.'}</h1>
+        <p>{createdOrder ? 'Simpan nomor pesanan dan lanjutkan pelacakan setelah admin mengonfirmasi ongkos kirim.' : 'Gabungkan beberapa motif dalam satu pesanan, lalu isi data pengiriman satu kali.'}</p>
+      </section>
+
+      {createdOrder ? (
+        <section className="information-panel order-panel checkout-created" role="status">
+          <span className="panel-kicker">PESANAN BERHASIL DIBUAT</span>
+          <h2>Terima kasih, pesanan Anda tercatat.</h2>
+          <p>Catat nomor pesanan berikut untuk komunikasi dengan admin Ononan Batik.</p>
+          <div className="checkout-notice success">Pesanan belum lunas. Jangan melakukan transfer dahulu karena ongkos kirim dan instruksi pembayaran masih perlu dikonfirmasi admin.</div>
+          <div className="checkout-status-row"><span>Nomor pesanan</span><strong>{createdOrder.order_number}</strong></div>
+          <div className="checkout-status-row"><span>Status pembayaran</span><strong>Menunggu pembayaran</strong></div>
+          <div className="checkout-status-row"><span>Metode pembayaran pilihan</span><strong>{paymentMethod === 'qris' ? 'QRIS' : 'Transfer bank'}</strong></div>
+          <h3 className="cart-submitted-heading">Produk dalam pesanan</h3>
+          <div className="checkout-order-lines">
+            {submittedItems.map((item, index) => (
+              <div className="checkout-order-line" key={`${item.productName}-${item.variantName}-${index}`}>
+                <div><strong>{item.productName}</strong><small>{item.variantName} · {item.quantity} unit · Ukuran: {item.requestedSize}</small></div>
+              </div>
+            ))}
+          </div>
+          <div className="checkout-status-row"><span>Subtotal seluruh produk</span><strong>{formatRupiah(Number(createdOrder.subtotal))}</strong></div>
+          <div className="checkout-status-row"><span>Ongkos kirim</span><strong>Belum dikonfirmasi</strong></div>
+          <div className="checkout-status-row"><span>Reservasi stok sampai</span><strong>{new Date(createdOrder.stock_reserved_until).toLocaleString('id-ID')}</strong></div>
+          <p className="checkout-expiry">Simpan tautan rahasia ini. Tautan digunakan untuk melihat status pesanan dan mengirim bukti pembayaran; jangan membagikannya kepada orang lain.</p>
+          <div className="checkout-tracking-actions">
+            <Link className="button button-primary" rel="noreferrer" to={`/pesanan/lacak?nomor=${encodeURIComponent(createdOrder.order_number)}&token=${encodeURIComponent(createdOrder.customer_access_token)}`}>Lacak Pesanan & Kirim Bukti Pembayaran</Link>
+            <Link className="button button-secondary" to="/pesanan-saya">Pesanan Saya</Link>
+            <Link className="button button-secondary" to="/katalog">Kembali ke katalog</Link>
+          </div>
+        </section>
+      ) : lines.length === 0 ? (
+        <section className="information-panel order-panel cart-empty-state">
+          <span className="panel-kicker">KERANJANG KOSONG</span>
+          <h2>Belum ada batik yang dipilih.</h2>
+          <p>Pilih produk dari katalog, tentukan motif, jumlah, dan ukuran, lalu masukkan ke keranjang.</p>
+          <Link className="button button-primary" to="/katalog">Jelajahi Katalog</Link>
+        </section>
+      ) : (
+        <form className="checkout-form" onSubmit={handleCreateOrder}>
+          <div className="checkout-form-fields information-panel order-panel cart-checkout-fields">
+            <div className="cart-items-heading">
+              <div><span className="panel-kicker">PRODUK DIPILIH</span><h2>Isi keranjang ({lines.reduce((total, line) => total + line.quantity, 0)} unit)</h2></div>
+              <Link className="button button-secondary" to="/katalog">+ Tambah produk lain</Link>
+            </div>
+
+            {loadingProducts ? <p className="checkout-empty">Memuat produk dalam keranjang...</p> : null}
+            {loadError && <div className="checkout-page-error" role="alert">{loadError}</div>}
+
+            <div className="customer-cart-list">
+              {displayLines.map((line) => (
+                <article className="customer-cart-line" key={`${line.product_id}-${line.variant_id}-${line.requested_size}`}>
+                  {line.mainImage ? <img className="customer-cart-line-image" src={getProductImageUrl(line.mainImage.storage_path)} alt={line.mainImage.alt_text || line.product?.name || 'Foto produk'} /> : <div className="customer-cart-line-image customer-cart-line-placeholder">ONONAN BATIK</div>}
+                  <div className="customer-cart-line-main">
+                    <h3>{line.product?.name || 'Produk tidak tersedia'}</h3>
+                    <p>{line.product?.category?.name || 'Koleksi Batik'} · {line.variant?.variant_name || 'Varian tidak tersedia'}</p>
+                    <p className="customer-cart-line-size">Ukuran yang diminta: <strong>{line.requested_size}</strong></p>
+                    <p className="customer-cart-line-price">{line.variant ? formatRupiah(Number(line.variant.price)) : 'Harga tidak tersedia'} / unit</p>
+                    {line.product && !line.variant && <p className="customer-cart-line-error">Varian tidak tersedia lagi. Hapus item ini lalu pilih motif lain.</p>}
+                  </div>
+                  <div className="customer-cart-line-controls">
+                    <label><span>Jumlah</span><input type="number" min="1" max="99" value={line.quantity} disabled={!line.variant || submitting} onChange={(event) => updateLineQuantity(line.index, Number(event.target.value))} /></label>
+                    <strong>{line.variant ? formatRupiah(Number(line.variant.price) * line.quantity) : '—'}</strong>
+                    <button className="customer-cart-remove" type="button" onClick={() => removeLine(line.index)} disabled={submitting}>Hapus</button>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            {stockProblem && <div className="checkout-page-error" role="alert">Jumlah keranjang melebihi stok terbaru untuk salah satu varian. Kurangi jumlah item sebelum checkout.</div>}
+            {unavailableItems && !loadingProducts && <div className="checkout-page-error" role="alert">Ada produk/varian yang sudah tidak tersedia. Hapus item tersebut dari keranjang sebelum checkout.</div>}
+
+            <h2 className="cart-submitted-heading">Data pemesanan</h2>
+            <label className="checkout-field"><span>Nama lengkap *</span><input value={customerName} onChange={(event) => setCustomerName(event.target.value)} minLength={2} maxLength={120} autoComplete="name" required disabled={submitting} placeholder="Nama penerima pesanan" /></label>
+            <label className="checkout-field"><span>Nomor WhatsApp *</span><input type="tel" inputMode="tel" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} minLength={8} maxLength={25} pattern="[0-9+() -]{8,25}" autoComplete="tel" required disabled={submitting} placeholder="Contoh: 081234567890" /></label>
+            <label className="checkout-field"><span>Alamat lengkap pengiriman *</span><textarea value={customerAddress} onChange={(event) => setCustomerAddress(event.target.value)} minLength={10} maxLength={500} autoComplete="street-address" required disabled={submitting} rows={4} placeholder="Nama jalan, nomor rumah, desa/kelurahan, kecamatan, kota/kabupaten, kode pos" /></label>
+            <div className="checkout-field"><span>Metode pembayaran yang diinginkan *</span><div className="checkout-choice">
+              <label><input type="radio" name="cartPaymentMethod" value="bank_transfer" checked={paymentMethod === 'bank_transfer'} onChange={() => setPaymentMethod('bank_transfer')} disabled={submitting} /><span><strong>Transfer bank</strong><br />Instruksi pembayaran menunggu konfirmasi admin.</span></label>
+              <label><input type="radio" name="cartPaymentMethod" value="qris" checked={paymentMethod === 'qris'} onChange={() => setPaymentMethod('qris')} disabled={submitting} /><span><strong>QRIS</strong><br />QR pembayaran akan diinformasikan setelah dikonfirmasi admin.</span></label>
+            </div></div>
+            <label className="checkout-field"><span>Catatan tambahan (opsional)</span><textarea value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={700} rows={3} disabled={submitting} placeholder="Catatan tambahan untuk penjual atau kurir" /></label>
+            {submitError && <div className="checkout-page-error" role="alert">{submitError}</div>}
+          </div>
+
+          <aside className="checkout-summary">
+            <h2>Ringkasan pesanan</h2>
+            <div className="checkout-order-lines">
+              {displayLines.map((line) => <div className="checkout-order-line" key={`summary-${line.product_id}-${line.variant_id}-${line.requested_size}`}><div><strong>{line.product?.name || 'Produk tidak tersedia'}</strong><small>{line.variant?.variant_name || 'Varian'} · {line.quantity} unit · ukuran {line.requested_size}</small></div><strong>{line.variant ? formatRupiah(Number(line.variant.price) * line.quantity) : '—'}</strong></div>)}
+            </div>
+            <div className="checkout-status-row"><span>Jumlah jenis item</span><strong>{lines.length}</strong></div>
+            <div className="checkout-status-row"><span>Total unit</span><strong>{lines.reduce((total, line) => total + line.quantity, 0)}</strong></div>
+            <div className="checkout-status-row"><span>Ongkos kirim</span><strong>Belum dihitung</strong></div>
+            <div className="checkout-summary-total"><span>Total sementara</span><strong>{formatRupiah(subtotal)}</strong></div>
+            <div className="checkout-notice">Total sementara mencakup harga produk. Admin akan mengonfirmasi ongkos kirim dan instruksi pembayaran. Pesanan belum lunas sampai pembayaran diverifikasi.</div>
+            <button className="button button-primary checkout-submit" type="submit" disabled={submitting || !cartReady}>{submitting ? 'Membuat pesanan...' : 'Pesan & Checkout'}</button>
             <Link className="button button-secondary checkout-submit" to="/katalog">Kembali ke katalog</Link>
           </aside>
         </form>
@@ -1341,6 +1596,7 @@ function AppRoutes() {
         element={<CatalogPage bestSeller />}
       />
       <Route path="/pesan" element={<OrderPage />} />
+      <Route path="/keranjang" element={<CartPage />} />
       <Route path="/pesanan/lacak" element={<OrderTrackingPage />} />
       <Route path="/pesanan-saya" element={<CustomerOrderHistoryPage />} />
       <Route path="/admin/login" element={<AdminLoginPage />} />
