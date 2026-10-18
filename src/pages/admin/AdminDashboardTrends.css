@@ -1,0 +1,35 @@
+/* Indikator perubahan KPI dashboard */
+.admin-stat-trend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.admin-stat-trend-symbol {
+  display: inline-grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.admin-stat-trend.positive { color: #287344; }
+.admin-stat-trend.positive .admin-stat-trend-symbol { background: #e6f2e8; }
+.admin-stat-trend.negative { color: #ae3931; }
+.admin-stat-trend.negative .admin-stat-trend-symbol { background: #f8e9e6; }
+.admin-stat-trend.neutral { color: #88796b; }
+.admin-stat-trend.neutral .admin-stat-trend-symbol { background: #eee7df; }
+
+.admin-stat-card .admin-stat-context {
+  margin: 6px 0 0;
+  color: var(--admin-muted, #88796b);
+  font-size: 10px;
+  line-height: 1.6;
+}

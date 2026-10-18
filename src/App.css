@@ -874,3 +874,288 @@
 .hero-art {
   display: none;
 }
+
+
+/* Halaman profil Ononan Batik */
+.profile-intro {
+  max-width: 850px;
+}
+
+.profile-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin: 30px 0;
+}
+
+.profile-info-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid #e5d9cc;
+  background: #fffaf4;
+}
+
+.profile-info-icon {
+  display: flex;
+  flex: 0 0 48px;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  color: #8a603c;
+  border: 1px solid #dfc8ae;
+  background: #f5ece2;
+}
+
+.profile-info-card h2 {
+  margin: 2px 0 9px;
+  color: #342319;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.profile-info-card p {
+  margin: 0;
+  color: #725e4c;
+  font-size: 14px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.profile-story-panel {
+  margin-top: 30px;
+  padding: clamp(24px, 4vw, 42px);
+  border: 1px solid #e5d9cc;
+  background: #fffaf4;
+}
+
+.profile-story-panel h2 {
+  max-width: 700px;
+  margin: 12px 0 18px;
+  color: #342319;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(25px, 3vw, 34px);
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.profile-story-panel p {
+  max-width: 800px;
+  margin: 12px 0 0;
+  color: #725e4c;
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+.profile-branches {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 22px;
+  padding: 22px 24px;
+  border-top: 1px solid #dfcdbb;
+  color: #60432f;
+}
+
+.profile-branches p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.9;
+}
+
+@media (max-width: 650px) {
+  .profile-info-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-info-card {
+    padding: 18px;
+  }
+
+  .profile-branches {
+    align-items: flex-start;
+    padding: 18px 0;
+  }
+}
+
+/* Background khusus halaman Profil: penuh layar tanpa mengubah lebar konten */
+.profile-background {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  background: transparent;
+}
+
+.profile-background::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -58px;
+  bottom: -72px;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  background-image:
+    linear-gradient(
+      rgba(37, 24, 17, 0.18),
+      rgba(37, 24, 17, 0.18)
+    ),
+    url("/images/ononan-profile-background.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+/* Kotak judul memenuhi lebar konten agar tidak terlihat terbelah */
+.profile-background .profile-intro {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+  margin: 0;
+  padding: clamp(22px, 3vw, 34px);
+  border: 1px solid #e5d9cc;
+  background: rgba(255, 250, 244, 0.97);
+}
+
+/* Jarak antarkartu */
+.profile-background .profile-info-grid {
+  margin: 0;
+}
+
+/* Kotak alamat, jam, cerita, dan cabang menjaga tulisan tetap jelas */
+.profile-background .profile-info-card,
+.profile-background .profile-story-panel,
+.profile-background .profile-branches {
+  background: rgba(255, 250, 244, 0.97);
+}
+
+/* Jarak antarbagian diatur oleh gap pada pembungkus */
+.profile-background .profile-story-panel,
+.profile-background .profile-branches {
+  margin-top: 0;
+}
+
+/* Informasi cabang tetap berada dalam kotak */
+.profile-background .profile-branches {
+  border: 1px solid #e5d9cc;
+  padding: 22px 24px;
+}
+
+@media (max-width: 760px) {
+  .profile-background::before {
+    top: -40px;
+    bottom: -45px;
+  }
+}
+
+/* Samakan footer di seluruh halaman pelanggan */
+.site-page .site-footer {
+  border-top-color: rgba(255, 250, 244, 0.13);
+  background: var(--brown-950);
+  color: var(--ivory);
+}
+
+.site-page .footer-label {
+  color: #b7a391;
+}
+
+/* Background khusus tiga card di halaman Jelajahi.
+   Gambar disimpan pada public/images. */
+.explore-grid .explore-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 250px;
+  border-color: rgba(226, 204, 180, 0.82);
+  background-color: #342319;
+  color: #fffaf4;
+  text-decoration: none;
+  transition: border-color 180ms ease, transform 180ms ease;
+}
+
+.explore-grid .explore-card:nth-child(1) {
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(37, 24, 17, 0.42) 0%,
+      rgba(37, 24, 17, 0.67) 58%,
+      rgba(37, 24, 17, 0.84) 100%
+    ),
+    url("/images/ononan-card-profil.jpg");
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-position: center 55%;
+}
+
+.explore-grid .explore-card:nth-child(2) {
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(37, 24, 17, 0.34) 0%,
+      rgba(37, 24, 17, 0.64) 55%,
+      rgba(37, 24, 17, 0.84) 100%
+    ),
+    url("/images/ononan-card-katalog.jpg");
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-position: center 38%;
+}
+
+.explore-grid .explore-card:nth-child(3) {
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(37, 24, 17, 0.16) 0%,
+      rgba(37, 24, 17, 0.50) 43%,
+      rgba(37, 24, 17, 0.86) 100%
+    ),
+    url("/images/ononan-card-best-seller.jpg");
+  background-size: cover;
+  background-repeat: no-repeat;
+  /* Menjaga lencana BEST SELLER di bagian atas foto tetap terlihat. */
+  background-position: center top;
+}
+
+.explore-grid .explore-card .card-number {
+  color: #f0d2af;
+  text-shadow: 0 1px 3px rgba(20, 12, 8, 0.65);
+}
+
+.explore-grid .explore-card h2 {
+  color: #fffaf4;
+  text-shadow: 0 1px 4px rgba(20, 12, 8, 0.72);
+}
+
+.explore-grid .explore-card p {
+  color: #f7ede3;
+  text-shadow: 0 1px 3px rgba(20, 12, 8, 0.85);
+}
+
+.explore-grid .explore-card .card-link {
+  color: #fffaf4;
+  text-shadow: 0 1px 3px rgba(20, 12, 8, 0.85);
+}
+
+.explore-grid .explore-card:hover {
+  border-color: #f0d2af;
+  background-color: #342319;
+  transform: translateY(-2px);
+}
+
+@media (max-width: 760px) {
+  .explore-grid .explore-card {
+    min-height: 225px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .explore-grid .explore-card {
+    transition: none;
+  }
+}

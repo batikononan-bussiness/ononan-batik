@@ -17,6 +17,7 @@ import {
 } from 'react-router-dom'
 import './App.css'
 import './Checkout.css'
+import './OrderEmptyBackground.css'
 import { createOnlineOrder, type CreatedOnlineOrder, type OnlinePaymentMethod } from './lib/checkout'
 import { fetchOnlineOrderStatus, submitOnlinePaymentProof, type OnlineOrderStatus } from './lib/orderTracking'
 
@@ -235,17 +236,17 @@ function SiteFooter() {
       <div className="footer-social">
         <div className="social-item">
           <SocialIcon type="instagram" />
-          <span>@instagram_ononanbatik</span>
+          <span>@ononan_batik.id</span>
         </div>
 
         <div className="social-item">
           <SocialIcon type="facebook" />
-          <span>Facebook Ononan Batik</span>
+          <span>Ononanbatik</span>
         </div>
 
         <div className="social-item">
           <SocialIcon type="whatsapp" />
-          <span>+62 8xx xxxx xxxx</span>
+          <span>+62 852-1337-5596</span>
         </div>
       </div>
     </footer>
@@ -362,29 +363,113 @@ function ExplorePage() {
   )
 }
 
+
+type ProfileIconKind = 'pin' | 'clock' | 'house'
+
+function ProfileInfoIcon({ kind }: { kind: ProfileIconKind }) {
+  return (
+    <svg
+      width="25"
+      height="25"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {kind === 'pin' ? (
+        <>
+          <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+          <circle cx="12" cy="10" r="2.5" />
+        </>
+      ) : kind === 'clock' ? (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v5l3 2" />
+        </>
+      ) : (
+        <>
+          <path d="m3 10 9-7 9 7" />
+          <path d="M5 9v11h14V9" />
+          <path d="M9 20v-6h6v6" />
+        </>
+      )}
+    </svg>
+  )
+}
+
+// GANTI kedua nilai ini dengan informasi resmi toko.
+const PROFILE_ADDRESS = 'Jalan Semboja No 58  RT04/RW03 Kelurahan Pakembaran, Kec.Slawi, Kab.Tegal, Jawa Tengah'
+const PROFILE_OPERATING_HOURS = 'Senin-Sabtu, Jam 08.00-17.00'
+
 function ProfilePage() {
   return (
     <PageLayout>
-      <section className="page-intro">
-        <p className="eyebrow">TENTANG KAMI</p>
-        <h1>Profil Ononan Batik</h1>
+      <div className="profile-background">
+      <section className="page-intro profile-intro">
+        <p className="eyebrow">TENTANG ONONAN BATIK</p>
+        <h1>Beragam batik, untuk beragam cerita.</h1>
         <p>
-          Halaman ini akan memuat cerita usaha, alamat, informasi kontak,
-          dan pengenalan karya Ononan Batik.
+          Mengenal Ononan Batik, pilihan kain batik dari berbagai
+          daerah untuk memenuhi kebutuhan grosir maupun eceran.
         </p>
       </section>
 
-      <section className="information-panel">
-        <span className="panel-kicker">INFORMASI USAHA</span>
-        <h2>Cerita Ononan Batik akan ditampilkan di sini.</h2>
+      <section className="profile-info-grid" aria-label="Informasi toko">
+        <article className="profile-info-card">
+          <div className="profile-info-icon">
+            <ProfileInfoIcon kind="pin" />
+          </div>
+          <div>
+            <h2>Alamat</h2>
+            <p>{PROFILE_ADDRESS}</p>
+          </div>
+        </article>
+
+        <article className="profile-info-card">
+          <div className="profile-info-icon">
+            <ProfileInfoIcon kind="clock" />
+          </div>
+          <div>
+            <h2>Hari dan Jam Operasional</h2>
+            <p>{PROFILE_OPERATING_HOURS}</p>
+          </div>
+        </article>
+      </section>
+
+      <section className="profile-story-panel">
+        <span className="panel-kicker">CERITA KAMI</span>
+        <h2>Menemukan batik dari berbagai daerah dalam satu tempat.</h2>
         <p>
-          Informasi resmi akan ditambahkan setelah dikonfirmasi oleh pemilik
-          usaha agar isi website akurat.
+          Ononan Batik menghadirkan beragam pilihan kain batik,
+          tidak hanya batik Tegalan, tetapi juga batik dari daerah
+          lain seperti Pekalongan dan berbagai sentra batik lainnya.
+          Sebagai reseller, Ononan Batik melayani penjualan grosir
+          maupun eceran untuk memenuhi kebutuhan pelanggan.
+        </p>
+        <p>
+          Dengan beragam pilihan batik dari berbagai daerah,
+          pelanggan dapat menemukan kain dan motif yang sesuai
+          dengan kebutuhan, baik untuk penggunaan pribadi maupun
+          untuk keperluan usaha.
         </p>
       </section>
+
+      <section className="profile-branches">
+        <div className="profile-info-icon">
+          <ProfileInfoIcon kind="house" />
+        </div>
+        <p>
+          Pekalongan(Panjang), Slawi(Pakembaran) Tegal
+        </p>
+      </section>
+      </div>
     </PageLayout>
   )
 }
+
 
 
 function formatRupiah(value: number) {
@@ -776,13 +861,16 @@ function OrderPage() {
     navigate('/keranjang')
   }
 
+  const showEmptySelectionBackground = !product && !loading && !error
+
   return (
     <PageLayout>
-      <section className="page-intro">
-        <p className="eyebrow">PILIH PRODUK</p>
-        <h1>Pilih batik untuk keranjang Anda.</h1>
-        <p>Pilih motif, jumlah, dan ukuran yang diinginkan. Anda bisa menambahkan produk lain sebelum membuat satu pesanan.</p>
-      </section>
+      <div className={showEmptySelectionBackground ? 'order-select-empty-background' : undefined}>
+        <section className="page-intro">
+          <p className="eyebrow">PILIH PRODUK</p>
+          <h1>Pilih batik untuk keranjang Anda.</h1>
+          <p>Pilih motif, jumlah, dan ukuran yang diinginkan. Anda bisa menambahkan produk lain sebelum membuat satu pesanan.</p>
+        </section>
 
       {loading ? (
         <section className="information-panel order-panel" role="status">
@@ -912,6 +1000,7 @@ function OrderPage() {
           </aside>
         </form>
       )}
+      </div>
     </PageLayout>
   )
 }

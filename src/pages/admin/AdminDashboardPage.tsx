@@ -3,20 +3,69 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
 import './Admin.css'
+import './AdminDashboardTrends.css'
 import AdminSidebar from './AdminSidebar'
 
 type DashboardSummary = {
   todaySales: number
+  yesterdaySales: number
   pendingOrders: number
+  pendingCreatedToday: number
+  pendingCreatedYesterday: number
   criticalVariants: number
+  criticalVariantsAtStartOfDay: number | null
   bestSeller: string
 }
 
 const initialSummary: DashboardSummary = {
   todaySales: 0,
+  yesterdaySales: 0,
   pendingOrders: 0,
+  pendingCreatedToday: 0,
+  pendingCreatedYesterday: 0,
   criticalVariants: 0,
+  criticalVariantsAtStartOfDay: null,
   bestSeller: 'Belum ada data',
+}
+
+type TrendTone = 'positive' | 'negative' | 'neutral'
+type TrendInfo = { symbol: string; text: string; tone: TrendTone }
+
+function getTrendInfo(
+  current: number,
+  previous: number | null,
+  higherIsBetter: boolean,
+): TrendInfo {
+  if (previous === null || !Number.isFinite(previous)) {
+    return { symbol: '•', text: 'Pembanding belum tersedia', tone: 'neutral' }
+  }
+
+  if (current === previous) {
+    return { symbol: '→', text: 'Tetap · 0%', tone: 'neutral' }
+  }
+
+  const wentUp = current > previous
+  const tone: TrendTone = wentUp === higherIsBetter ? 'positive' : 'negative'
+
+  if (previous === 0) {
+    return {
+      symbol: wentUp ? '↑' : '↓',
+      text: wentUp ? 'Baru ada aktivitas' : 'Turun',
+      tone,
+    }
+  }
+
+  const percentage = Math.abs(((current - previous) / Math.abs(previous)) * 100)
+  const formattedPercentage = new Intl.NumberFormat('id-ID', {
+    maximumFractionDigits: 1,
+    minimumFractionDigits: 0,
+  }).format(percentage)
+
+  return {
+    symbol: wentUp ? '↑' : '↓',
+    text: `${wentUp ? 'Naik' : 'Turun'} ${formattedPercentage}%`,
+    tone,
+  }
 }
 
 function formatRupiah(value: number) {
@@ -79,12 +128,19 @@ export default function AdminDashboardPage() {
         const startOfDay = new Date(now)
         startOfDay.setHours(0, 0, 0, 0)
 
+        const startOfYesterday = new Date(startOfDay)
+        startOfYesterday.setDate(startOfYesterday.getDate() - 1)
+
         const startOfTomorrow = new Date(startOfDay)
         startOfTomorrow.setDate(startOfTomorrow.getDate() + 1)
 
+        const pendingStatuses = ['unpaid', 'proof_submitted']
         const [
           salesResult,
+          yesterdaySalesResult,
           pendingResult,
+          pendingTodayResult,
+          pendingYesterdayResult,
           variantResult,
           paidOrdersResult,
         ] = await Promise.all([
@@ -92,17 +148,43 @@ export default function AdminDashboardPage() {
             .from('orders')
             .select('total_amount')
             .eq('payment_status', 'paid')
+            .neq('fulfillment_status', 'cancelled')
+            .gte('created_at', startOfDay.toISOString())
+            .lt('created_at', startOfTomorrow.toISOString()),
+
+          supabase
+            .from('orders')
+            .select('total_amount')
+            .eq('payment_status', 'paid')
+            .neq('fulfillment_status', 'cancelled')
+            .gte('created_at', startOfYesterday.toISOString())
+            .lt('created_at', startOfDay.toISOString()),
+
+          supabase
+            .from('orders')
+            .select('id')
+            .in('payment_status', pendingStatuses)
+            .neq('fulfillment_status', 'cancelled'),
+
+          supabase
+            .from('orders')
+            .select('id')
+            .in('payment_status', pendingStatuses)
+            .neq('fulfillment_status', 'cancelled')
             .gte('created_at', startOfDay.toISOString())
             .lt('created_at', startOfTomorrow.toISOString()),
 
           supabase
             .from('orders')
             .select('id')
-            .in('payment_status', ['unpaid', 'proof_submitted']),
+            .in('payment_status', pendingStatuses)
+            .neq('fulfillment_status', 'cancelled')
+            .gte('created_at', startOfYesterday.toISOString())
+            .lt('created_at', startOfDay.toISOString()),
 
           supabase
             .from('product_variants')
-            .select('stock_quantity, low_stock_threshold')
+            .select('id, stock_quantity, low_stock_threshold, created_at')
             .eq('is_active', true),
 
           supabase
@@ -114,12 +196,56 @@ export default function AdminDashboardPage() {
 
         if (!active) return
 
-        const queryErrors = [
+        const queryErrors: unknown[] = [
           salesResult.error,
+          yesterdaySalesResult.error,
           pendingResult.error,
+          pendingTodayResult.error,
+          pendingYesterdayResult.error,
           variantResult.error,
           paidOrdersResult.error,
         ].filter(Boolean)
+
+        // Perkirakan jumlah varian stok kritis pada awal hari dari stok
+        // sekarang dan ledger pergerakan stok yang tercatat sejak tengah malam.
+        let criticalVariantsAtStartOfDay: number | null = null
+        const activeVariants = variantResult.data ?? []
+        if (!variantResult.error) {
+          const variantsExistingAtDayStart = activeVariants.filter(
+            (variant) => new Date(variant.created_at).getTime() < startOfDay.getTime(),
+          )
+
+          if (variantsExistingAtDayStart.length === 0) {
+            criticalVariantsAtStartOfDay = 0
+          } else {
+            const historicalVariantIds = variantsExistingAtDayStart.map((variant) => variant.id)
+            const movementsResult = await supabase
+              .from('stock_movements')
+              .select('variant_id, quantity_change')
+              .in('variant_id', historicalVariantIds)
+              .gte('created_at', startOfDay.toISOString())
+
+            if (!active) return
+
+            if (movementsResult.error) {
+              queryErrors.push(movementsResult.error)
+            } else {
+              const movementTotals = new Map<string, number>()
+              for (const movement of movementsResult.data ?? []) {
+                if (!movement.variant_id) continue
+                movementTotals.set(
+                  movement.variant_id,
+                  (movementTotals.get(movement.variant_id) ?? 0) + Number(movement.quantity_change || 0),
+                )
+              }
+
+              criticalVariantsAtStartOfDay = variantsExistingAtDayStart.filter((variant) => {
+                const stockAtDayStart = Number(variant.stock_quantity) - (movementTotals.get(variant.id) ?? 0)
+                return stockAtDayStart <= Number(variant.low_stock_threshold)
+              }).length
+            }
+          }
+        }
 
         let bestSeller = 'Belum ada data'
 
@@ -163,12 +289,16 @@ export default function AdminDashboardPage() {
           setDataError('')
         }
 
-        const todaySales = (salesResult.data ?? []).reduce(
-          (total, order) => total + (Number(order.total_amount) || 0),
-          0,
-        )
+        const sumSales = (orders: Array<{ total_amount: number | string | null }> | null) =>
+          (orders ?? []).reduce(
+            (total, order) => total + (Number(order.total_amount) || 0),
+            0,
+          )
 
-        const criticalVariants = (variantResult.data ?? []).filter(
+        const todaySales = sumSales(salesResult.data)
+        const yesterdaySales = sumSales(yesterdaySalesResult.data)
+
+        const criticalVariants = activeVariants.filter(
           (variant) =>
             Number(variant.stock_quantity) <=
             Number(variant.low_stock_threshold),
@@ -176,8 +306,12 @@ export default function AdminDashboardPage() {
 
         setSummary({
           todaySales,
+          yesterdaySales,
           pendingOrders: pendingResult.data?.length ?? 0,
+          pendingCreatedToday: pendingTodayResult.data?.length ?? 0,
+          pendingCreatedYesterday: pendingYesterdayResult.data?.length ?? 0,
           criticalVariants,
+          criticalVariantsAtStartOfDay,
           bestSeller,
         })
       } catch (error) {
@@ -218,10 +352,30 @@ export default function AdminDashboardPage() {
   }
 
   const statItems = [
-    ['Omzet Hari Ini', formatRupiah(summary.todaySales)],
-    ['Pesanan Perlu Diperiksa', String(summary.pendingOrders)],
-    ['Varian Stok Kritis', String(summary.criticalVariants)],
-    ['Produk Terlaris', summary.bestSeller],
+    {
+      label: 'Omzet Hari Ini',
+      value: formatRupiah(summary.todaySales),
+      trend: getTrendInfo(summary.todaySales, summary.yesterdaySales, true),
+      context: 'Dibanding omzet kemarin',
+    },
+    {
+      label: 'Pesanan Perlu Diperiksa',
+      value: String(summary.pendingOrders),
+      trend: getTrendInfo(summary.pendingCreatedToday, summary.pendingCreatedYesterday, false),
+      context: 'Pesanan baru hari ini dibanding kemarin',
+    },
+    {
+      label: 'Varian Stok Kritis',
+      value: String(summary.criticalVariants),
+      trend: getTrendInfo(summary.criticalVariants, summary.criticalVariantsAtStartOfDay, false),
+      context: 'Dibanding perkiraan kondisi awal hari',
+    },
+    {
+      label: 'Produk Terlaris',
+      value: summary.bestSeller,
+      trend: null,
+      context: 'Berdasarkan unit dari transaksi lunas',
+    },
   ]
 
   return (
@@ -262,11 +416,17 @@ export default function AdminDashboardPage() {
         )}
 
         <section className="admin-stat-grid">
-          {statItems.map(([label, value]) => (
-            <article className="admin-stat-card" key={label}>
-              <span>{label}</span>
-              <strong>{value}</strong>
-              <p>Data dari Supabase</p>
+          {statItems.map((item) => (
+            <article className="admin-stat-card" key={item.label}>
+              <span>{item.label}</span>
+              <strong>{item.value}</strong>
+              {item.trend && (
+                <div className={`admin-stat-trend ${item.trend.tone}`} aria-label={item.trend.text}>
+                  <span className="admin-stat-trend-symbol" aria-hidden="true">{item.trend.symbol}</span>
+                  <span>{item.trend.text}</span>
+                </div>
+              )}
+              <p className="admin-stat-context">{item.context}</p>
             </article>
           ))}
         </section>

@@ -476,3 +476,15 @@
   .customer-cart-remove { justify-self: end; }
   .cart-items-heading > .button { width: 100%; }
 }
+
+/* Memperjelas tombol Lihat Keranjang */
+.customer-history-actions .button-secondary {
+  color: #342319;
+  background: #fffaf4;
+  border: 1px solid #98704e;
+}
+
+.customer-history-actions .button-secondary:hover {
+  color: #251811;
+  background: #f0e4d7;
+}

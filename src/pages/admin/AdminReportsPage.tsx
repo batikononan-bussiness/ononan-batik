@@ -32,10 +32,17 @@ type BestSeller = {
   quantity: number
 }
 
+type TrendTone = 'positive' | 'negative' | 'neutral'
+type TrendInfo = { symbol: string; text: string; tone: TrendTone }
+
 type ReportData = {
   totalSales: number
   transactionCount: number
   unitsSold: number
+  totalSalesTrend: TrendInfo
+  transactionCountTrend: TrendInfo
+  unitsSoldTrend: TrendInfo
+  comparisonLabel: string
   salesSeries: SalesPoint[]
   bestSellers: BestSeller[]
   rangeLabel: string
@@ -48,6 +55,55 @@ const PERIOD_OPTIONS: { value: ReportPeriod; label: string }[] = [
 ]
 
 const TEST_PRODUCT_PATTERN = /TEST TRANSAKSI|JANGAN DIJUAL/i
+
+function getTrendInfo(current: number, previous: number): TrendInfo {
+  if (current === previous) {
+    return { symbol: '→', text: 'Tetap · 0%', tone: 'neutral' }
+  }
+
+  const wentUp = current > previous
+  if (previous === 0) {
+    return {
+      symbol: wentUp ? '↑' : '↓',
+      text: wentUp ? 'Aktivitas baru' : 'Turun',
+      tone: wentUp ? 'positive' : 'negative',
+    }
+  }
+
+  const percentage = Math.abs(((current - previous) / Math.abs(previous)) * 100)
+  const formatted = new Intl.NumberFormat('id-ID', {
+    maximumFractionDigits: 1,
+    minimumFractionDigits: 0,
+  }).format(percentage)
+
+  return {
+    symbol: wentUp ? '↑' : '↓',
+    text: `${wentUp ? 'Naik' : 'Turun'} ${formatted}%`,
+    tone: wentUp ? 'positive' : 'negative',
+  }
+}
+
+function getComparisonRange(period: ReportPeriod, currentStart: Date) {
+  const end = new Date(currentStart)
+  let start: Date
+
+  if (period === 'week') {
+    start = new Date(currentStart)
+    start.setDate(start.getDate() - 7)
+  } else if (period === 'month') {
+    start = new Date(currentStart.getFullYear(), currentStart.getMonth() - 1, 1)
+  } else {
+    start = new Date(currentStart.getFullYear() - 1, 0, 1)
+  }
+
+  return { start, end }
+}
+
+function getComparisonLabel(period: ReportPeriod) {
+  if (period === 'week') return 'dibanding 7 hari sebelumnya'
+  if (period === 'month') return 'dibanding bulan sebelumnya'
+  return 'dibanding tahun sebelumnya'
+}
 
 function formatRupiah(value: number) {
   return new Intl.NumberFormat('id-ID', {
@@ -175,12 +231,15 @@ export default function AdminReportsPage() {
 
         const now = new Date()
         const { start, end } = getDateRange(period, now)
+        const previousRange = getComparisonRange(period, start)
+        // Ambil periode aktif dan periode sebelumnya dalam satu kueri agar tren
+        // selalu membandingkan rentang yang setara untuk mingguan/bulanan/tahunan.
         const { data: orderRows, error: ordersError } = await supabase
           .from('orders')
           .select('id, created_at, total_amount, channel')
           .eq('payment_status', 'paid')
           .neq('fulfillment_status', 'cancelled')
-          .gte('created_at', start.toISOString())
+          .gte('created_at', previousRange.start.toISOString())
           .lt('created_at', end.toISOString())
           .order('created_at', { ascending: true })
 
@@ -212,10 +271,36 @@ export default function AdminReportsPage() {
           (item) => !testOrderIds.has(item.order_id) && !TEST_PRODUCT_PATTERN.test(item.product_name_snapshot),
         )
 
+        const currentOrders = validOrders.filter((order) => {
+          const timestamp = new Date(order.created_at).getTime()
+          return timestamp >= start.getTime() && timestamp < end.getTime()
+        })
+        const previousOrders = validOrders.filter((order) => {
+          const timestamp = new Date(order.created_at).getTime()
+          return timestamp >= previousRange.start.getTime() && timestamp < previousRange.end.getTime()
+        })
+        const currentOrderIds = new Set(currentOrders.map((order) => order.id))
+        const previousOrderIds = new Set(previousOrders.map((order) => order.id))
+        const currentItems = validItems.filter((item) => currentOrderIds.has(item.order_id))
+        const previousItems = validItems.filter((item) => previousOrderIds.has(item.order_id))
+
+        const currentTotalSales = currentOrders.reduce(
+          (total, order) => total + (Number(order.total_amount) || 0), 0,
+        )
+        const previousTotalSales = previousOrders.reduce(
+          (total, order) => total + (Number(order.total_amount) || 0), 0,
+        )
+        const currentUnitsSold = currentItems.reduce(
+          (total, item) => total + (Number(item.quantity) || 0), 0,
+        )
+        const previousUnitsSold = previousItems.reduce(
+          (total, item) => total + (Number(item.quantity) || 0), 0,
+        )
+
         const salesSeries = createBuckets(period, start, end)
         const bucketByKey = new Map(salesSeries.map((bucket) => [bucket.key, bucket]))
 
-        for (const order of validOrders) {
+        for (const order of currentOrders) {
           const orderDate = new Date(order.created_at)
           const key = period === 'year' ? monthKey(orderDate) : dateKey(orderDate)
           const bucket = bucketByKey.get(key)
@@ -223,7 +308,7 @@ export default function AdminReportsPage() {
         }
 
         const sellerTotals = new Map<string, number>()
-        for (const item of validItems) {
+        for (const item of currentItems) {
           const name = item.product_name_snapshot.trim() || 'Produk tanpa nama'
           sellerTotals.set(name, (sellerTotals.get(name) ?? 0) + (Number(item.quantity) || 0))
         }
@@ -235,9 +320,13 @@ export default function AdminReportsPage() {
 
         if (!active) return
         setReport({
-          totalSales: validOrders.reduce((total, order) => total + (Number(order.total_amount) || 0), 0),
-          transactionCount: validOrders.length,
-          unitsSold: validItems.reduce((total, item) => total + (Number(item.quantity) || 0), 0),
+          totalSales: currentTotalSales,
+          transactionCount: currentOrders.length,
+          unitsSold: currentUnitsSold,
+          totalSalesTrend: getTrendInfo(currentTotalSales, previousTotalSales),
+          transactionCountTrend: getTrendInfo(currentOrders.length, previousOrders.length),
+          unitsSoldTrend: getTrendInfo(currentUnitsSold, previousUnitsSold),
+          comparisonLabel: getComparisonLabel(period),
           salesSeries,
           bestSellers,
           rangeLabel: getRangeLabel(period, now),
@@ -313,17 +402,32 @@ export default function AdminReportsPage() {
               <article className="admin-report-summary-card">
                 <span>Total Penjualan</span>
                 <strong>{formatRupiah(report.totalSales)}</strong>
+                <div className={`admin-report-trend ${report.totalSalesTrend.tone}`} aria-label={report.totalSalesTrend.text}>
+                  <span className="admin-report-trend-symbol" aria-hidden="true">{report.totalSalesTrend.symbol}</span>
+                  <span>{report.totalSalesTrend.text}</span>
+                </div>
                 <p>{report.rangeLabel}</p>
+                <p className="admin-report-card-context">{report.comparisonLabel}</p>
               </article>
               <article className="admin-report-summary-card">
                 <span>Transaksi Lunas</span>
                 <strong>{report.transactionCount.toLocaleString('id-ID')}</strong>
+                <div className={`admin-report-trend ${report.transactionCountTrend.tone}`} aria-label={report.transactionCountTrend.text}>
+                  <span className="admin-report-trend-symbol" aria-hidden="true">{report.transactionCountTrend.symbol}</span>
+                  <span>{report.transactionCountTrend.text}</span>
+                </div>
                 <p>Pesanan online dan offline</p>
+                <p className="admin-report-card-context">{report.comparisonLabel}</p>
               </article>
               <article className="admin-report-summary-card">
                 <span>Barang Terjual</span>
                 <strong>{report.unitsSold.toLocaleString('id-ID')}</strong>
+                <div className={`admin-report-trend ${report.unitsSoldTrend.tone}`} aria-label={report.unitsSoldTrend.text}>
+                  <span className="admin-report-trend-symbol" aria-hidden="true">{report.unitsSoldTrend.symbol}</span>
+                  <span>{report.unitsSoldTrend.text}</span>
+                </div>
                 <p>Jumlah unit dari transaksi lunas</p>
+                <p className="admin-report-card-context">{report.comparisonLabel}</p>
               </article>
             </section>
 
