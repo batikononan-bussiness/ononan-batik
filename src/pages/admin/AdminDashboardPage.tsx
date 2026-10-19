@@ -149,6 +149,7 @@ export default function AdminDashboardPage() {
             .select('total_amount')
             .eq('payment_status', 'paid')
             .neq('fulfillment_status', 'cancelled')
+            .eq('exclude_from_reports', false)
             .gte('created_at', startOfDay.toISOString())
             .lt('created_at', startOfTomorrow.toISOString()),
 
@@ -157,6 +158,7 @@ export default function AdminDashboardPage() {
             .select('total_amount')
             .eq('payment_status', 'paid')
             .neq('fulfillment_status', 'cancelled')
+            .eq('exclude_from_reports', false)
             .gte('created_at', startOfYesterday.toISOString())
             .lt('created_at', startOfDay.toISOString()),
 
@@ -191,7 +193,8 @@ export default function AdminDashboardPage() {
             .from('orders')
             .select('id')
             .eq('payment_status', 'paid')
-            .neq('fulfillment_status', 'cancelled'),
+            .neq('fulfillment_status', 'cancelled')
+            .eq('exclude_from_reports', false),
         ])
 
         if (!active) return

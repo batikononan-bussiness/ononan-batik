@@ -1,22 +1,22 @@
-/* Background penuh layar hanya pada halaman pilih produk yang kosong.
-   Kotak konten tetap dibatasi lebarnya agar teks mudah dibaca. */
+/* Background penuh untuk keadaan halaman pilih produk yang masih kosong. */
 .order-select-empty-background {
   position: relative;
   isolation: isolate;
   display: grid;
   align-content: start;
-  gap: 22px;
+  gap: clamp(28px, 4.5vh, 48px);
+  min-width: 0;
   padding: clamp(14px, 3vw, 30px);
   border: 0;
   background: transparent;
+  color: #fffaf4;
 }
 
-/* Lapisan background melebar sampai tepi viewport, bukan hanya page-content. */
+/* Foto tetap memenuhi viewport; overlay menjaga kontras tulisan. */
 .order-select-empty-background::before {
   content: '';
   position: absolute;
   z-index: -1;
-  /* Extend through the parent page-content top/bottom padding too. */
   top: -58px;
   bottom: -72px;
   left: 50%;
@@ -26,9 +26,10 @@
   background-color: #4b3223;
   background-image:
     linear-gradient(
-      135deg,
-      rgba(37, 24, 17, 0.46),
-      rgba(37, 24, 17, 0.28)
+      118deg,
+      rgba(37, 24, 17, 0.66) 0%,
+      rgba(37, 24, 17, 0.39) 48%,
+      rgba(37, 24, 17, 0.62) 100%
     ),
     url('/images/ononan-cart-background.png');
   background-position: center;
@@ -37,39 +38,129 @@
   pointer-events: none;
 }
 
-/* Kotak judul tetap terang dan terbaca di atas foto. */
+/* Judul tetap terlihat tanpa panel krem solid. */
 .order-select-empty-background .page-intro {
   width: 100%;
-  max-width: 790px;
+  max-width: 850px;
   box-sizing: border-box;
   margin: 0;
-  padding: clamp(20px, 3vw, 32px);
-  border: 1px solid #e5d9cc;
-  background: rgba(255, 250, 244, 0.97);
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
-/* Kotak ajakan memilih produk tetap krem. */
+.order-select-empty-background .page-intro .eyebrow {
+  margin-bottom: 15px;
+  color: #e7c29e;
+  text-shadow: 0 1px 4px rgba(20, 12, 8, 0.65);
+}
+
+.order-select-empty-background .page-intro h1 {
+  max-width: 850px;
+  color: #fffaf4;
+  font-size: clamp(36px, 4.8vw, 58px);
+  line-height: 1.13;
+  text-shadow: 0 2px 12px rgba(20, 12, 8, 0.62);
+}
+
+.order-select-empty-background .page-intro > p:last-child {
+  max-width: 700px;
+  margin-top: 18px;
+  color: rgba(255, 248, 239, 0.9);
+  font-size: 14px;
+  line-height: 1.9;
+  text-shadow: 0 1px 5px rgba(20, 12, 8, 0.76);
+}
+
+/* Pesan keranjang kosong transparan, tetapi isi dan tombol tetap tersedia. */
 .order-select-empty-background .information-panel.order-panel {
   width: 100%;
   max-width: 790px;
   box-sizing: border-box;
   margin: 0;
-  background: rgba(255, 250, 244, 0.98);
+  padding: clamp(8px, 1.5vw, 16px) 0 0;
+  border: 0;
+  border-top: 1px solid rgba(231, 194, 158, 0.48);
+  background: transparent;
+  color: #fffaf4;
+}
+
+.order-select-empty-background .order-panel .panel-kicker {
+  color: #e7c29e;
+  text-shadow: 0 1px 4px rgba(20, 12, 8, 0.65);
+}
+
+.order-select-empty-background .order-panel h2 {
+  margin-top: 12px;
+  color: #fffaf4;
+  text-shadow: 0 2px 9px rgba(20, 12, 8, 0.62);
+}
+
+.order-select-empty-background .order-panel > p {
+  max-width: 680px;
+  color: rgba(255, 248, 239, 0.9);
+  text-shadow: 0 1px 4px rgba(20, 12, 8, 0.76);
+}
+
+.order-select-empty-background .customer-history-actions {
+  margin-top: 24px;
+}
+
+.order-select-empty-background .customer-history-actions .button-primary {
+  border: 1px solid #d6b18b;
+  background: #4b3223;
+  color: #fffaf4;
+  box-shadow: 0 3px 12px rgba(20, 12, 8, 0.18);
+}
+
+.order-select-empty-background .customer-history-actions .button-primary:hover {
+  background: #60432f;
+}
+
+/* Tombol sekunder transparan agar foto masih terlihat di sekitarnya. */
+.order-select-empty-background .customer-history-actions .button-secondary {
+  border: 1px solid rgba(231, 194, 158, 0.85);
+  background: rgba(37, 24, 17, 0.35);
+  color: #fffaf4;
+  box-shadow: 0 3px 12px rgba(20, 12, 8, 0.12);
+}
+
+.order-select-empty-background .customer-history-actions .button-secondary:hover {
+  border-color: #f0cfaa;
+  background: rgba(37, 24, 17, 0.62);
+  color: #fffaf4;
 }
 
 @media (max-width: 760px) {
   .order-select-empty-background {
-    gap: 16px;
+    gap: 28px;
     padding: 12px;
   }
 
   .order-select-empty-background::before {
     top: -40px;
     bottom: -45px;
+    background-image:
+      linear-gradient(
+        118deg,
+        rgba(37, 24, 17, 0.72) 0%,
+        rgba(37, 24, 17, 0.46) 50%,
+        rgba(37, 24, 17, 0.68) 100%
+      ),
+      url('/images/ononan-cart-background.png');
+    background-position: center;
   }
 
   .order-select-empty-background .page-intro,
   .order-select-empty-background .information-panel.order-panel {
-    padding: 20px;
+    padding: 0;
+  }
+
+  .order-select-empty-background .information-panel.order-panel {
+    padding-top: 14px;
+  }
+
+  .order-select-empty-background .customer-history-actions {
+    gap: 10px;
   }
 }

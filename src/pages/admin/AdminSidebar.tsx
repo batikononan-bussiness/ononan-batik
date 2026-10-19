@@ -1,14 +1,14 @@
 import { Link, useNavigate } from 'react-router-dom'
 import './AdminSidebar.css'
 
-export type AdminNavItem = 'dashboard' | 'reports' | 'online' | 'offline' | 'products'
+export type AdminNavItem = 'dashboard' | 'reports' | 'online' | 'offline' | 'products' | 'settings'
 
 type Props = {
   activeItem: AdminNavItem
   onLogout: () => void | Promise<void>
 }
 
-type MenuIconName = 'dashboard' | 'chart' | 'cart' | 'receipt' | 'package'
+type MenuIconName = 'dashboard' | 'chart' | 'cart' | 'receipt' | 'package' | 'settings'
 
 type MenuItem = {
   key: AdminNavItem
@@ -98,6 +98,13 @@ function MenuIcon({ name }: { name: MenuIconName }) {
           <path d="m3.5 8.2 8.5 4.9 8.5-4.9M12 13.1V21M8 5.2l9 5" />
         </svg>
       )
+    case 'settings':
+      return (
+        <svg {...shared}>
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.03a1.7 1.7 0 0 0-1.78.55l-.05.07h-3.4l-.02-.08a1.7 1.7 0 0 0-1.35-1.16 1.7 1.7 0 0 0-1.52.62l-.05.06-2.94-1.7.02-.08a1.7 1.7 0 0 0-.55-1.78l-.07-.05v-3.4l.08-.02a1.7 1.7 0 0 0 1.16-1.35 1.7 1.7 0 0 0-.62-1.52l-.06-.05 1.7-2.94.08.02a1.7 1.7 0 0 0 1.78-.55l.05-.07h3.4l.02.08a1.7 1.7 0 0 0 1.35 1.16 1.7 1.7 0 0 0 1.52-.62l.05-.06 2.94 1.7-.02.08a1.7 1.7 0 0 0 .55 1.78l.07.05v3.4l-.08.02a1.7 1.7 0 0 0-1.16 1.35Z" transform="translate(-1 -1) scale(1.08)" />
+        </svg>
+      )
   }
 }
 
@@ -136,15 +143,26 @@ export default function AdminSidebar({ activeItem, onLogout }: Props) {
         ))}
       </nav>
 
-      <button className="admin-logout-button" type="button" onClick={() => void onLogout()}>
-        <span className="admin-nav-icon" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M10 17l5-5-5-5M15 12H3" />
-            <path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" />
-          </svg>
-        </span>
-        Keluar
-      </button>
+      <div className="admin-sidebar-bottom">
+        <button
+          type="button"
+          className={`admin-nav-item admin-settings-nav-item ${activeItem === 'settings' ? 'active' : ''}`}
+          aria-current={activeItem === 'settings' ? 'page' : undefined}
+          onClick={() => navigate('/admin/settings')}
+        >
+          <span className="admin-nav-icon"><MenuIcon name="settings" /></span>
+          <span className="admin-nav-label">Pengaturan</span>
+        </button>
+        <button className="admin-logout-button" type="button" onClick={() => void onLogout()}>
+          <span className="admin-nav-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M10 17l5-5-5-5M15 12H3" />
+              <path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" />
+            </svg>
+          </span>
+          Keluar
+        </button>
+      </div>
     </aside>
   )
 }

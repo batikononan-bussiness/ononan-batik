@@ -113,3 +113,34 @@
   object-fit: contain;
   object-position: left center;
 }
+
+.admin-sidebar-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 18px;
+}
+
+.admin-sidebar-bottom .admin-nav-item {
+  width: 100%;
+  flex: 0 0 auto;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.admin-sidebar-bottom .admin-nav-item:hover {
+  border-color: #654832;
+  background: #3a281d;
+}
+
+.admin-sidebar-bottom .admin-nav-item.active:hover {
+  background: var(--admin-brown-800, #4b3223);
+}
+
+.admin-sidebar-bottom .admin-logout-button {
+  margin-top: 0;
+  width: 100%;
+  min-height: 43px;
+}

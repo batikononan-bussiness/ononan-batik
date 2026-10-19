@@ -1415,3 +1415,13 @@
   max-height: 68px;
   object-fit: contain;
 }
+
+.admin-product-archive-button {
+  border-color: #c99a91;
+  color: #8f3930;
+}
+
+.admin-product-archive-button:hover {
+  border-color: #ad7066;
+  background: #f9eeeb;
+}

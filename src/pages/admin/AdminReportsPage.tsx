@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
 import AdminSidebar from './AdminSidebar'
@@ -12,6 +12,18 @@ type PaidOrder = {
   created_at: string
   total_amount: number | string | null
   channel: string
+}
+
+type ReportOrderRow = {
+  id: string
+  order_number: string
+  created_at: string
+  channel: string
+  customer_name: string
+  payment_status: string
+  fulfillment_status: string
+  total_amount: number | string | null
+  exclude_from_reports: boolean
 }
 
 type SalesItem = {
@@ -53,8 +65,6 @@ const PERIOD_OPTIONS: { value: ReportPeriod; label: string }[] = [
   { value: 'month', label: 'Bulanan' },
   { value: 'year', label: 'Tahunan' },
 ]
-
-const TEST_PRODUCT_PATTERN = /TEST TRANSAKSI|JANGAN DIJUAL/i
 
 function getTrendInfo(current: number, previous: number): TrendInfo {
   if (current === previous) {
@@ -191,12 +201,21 @@ export default function AdminReportsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [report, setReport] = useState<ReportData | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
+  const [recentOrders, setRecentOrders] = useState<ReportOrderRow[]>([])
+  const [recentOrdersLoading, setRecentOrdersLoading] = useState(true)
+  const [recentOrdersError, setRecentOrdersError] = useState('')
+  const [reportActionMessage, setReportActionMessage] = useState('')
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null)
+  const [historySearch, setHistorySearch] = useState('')
+  const [searchingHistory, setSearchingHistory] = useState(false)
 
   useEffect(() => {
     let active = true
 
     async function loadReport() {
       setLoading(true)
+      setRecentOrdersLoading(true)
       setError('')
 
       try {
@@ -229,6 +248,21 @@ export default function AdminReportsPage() {
           return
         }
 
+        const { data: recentRows, error: recentRowsError } = await supabase
+          .from('orders')
+          .select('id, order_number, created_at, channel, customer_name, payment_status, fulfillment_status, total_amount, exclude_from_reports')
+          .order('created_at', { ascending: false })
+          .limit(100)
+
+        if (!active) return
+        if (recentRowsError) {
+          setRecentOrdersError(`Daftar transaksi tidak dapat dimuat: ${recentRowsError.message}`)
+        } else {
+          setRecentOrdersError('')
+          setRecentOrders((recentRows ?? []) as ReportOrderRow[])
+        }
+        setRecentOrdersLoading(false)
+
         const now = new Date()
         const { start, end } = getDateRange(period, now)
         const previousRange = getComparisonRange(period, start)
@@ -239,6 +273,7 @@ export default function AdminReportsPage() {
           .select('id, created_at, total_amount, channel')
           .eq('payment_status', 'paid')
           .neq('fulfillment_status', 'cancelled')
+          .eq('exclude_from_reports', false)
           .gte('created_at', previousRange.start.toISOString())
           .lt('created_at', end.toISOString())
           .order('created_at', { ascending: true })
@@ -260,29 +295,20 @@ export default function AdminReportsPage() {
           items = (itemRows ?? []) as SalesItem[]
         }
 
-        // Transaksi uji tidak dihitung sebagai penjualan nyata atau produk terlaris.
-        const testOrderIds = new Set(
-          items
-            .filter((item) => TEST_PRODUCT_PATTERN.test(item.product_name_snapshot))
-            .map((item) => item.order_id),
-        )
-        const validOrders = orders.filter((order) => !testOrderIds.has(order.id))
-        const validItems = items.filter(
-          (item) => !testOrderIds.has(item.order_id) && !TEST_PRODUCT_PATTERN.test(item.product_name_snapshot),
-        )
-
-        const currentOrders = validOrders.filter((order) => {
+        // Pengecualian laporan tersimpan pada orders.exclude_from_reports.
+        // Ini membuat status yang dikelola admin konsisten antara grafik dan daftar transaksi.
+        const currentOrders = orders.filter((order) => {
           const timestamp = new Date(order.created_at).getTime()
           return timestamp >= start.getTime() && timestamp < end.getTime()
         })
-        const previousOrders = validOrders.filter((order) => {
+        const previousOrders = orders.filter((order) => {
           const timestamp = new Date(order.created_at).getTime()
           return timestamp >= previousRange.start.getTime() && timestamp < previousRange.end.getTime()
         })
         const currentOrderIds = new Set(currentOrders.map((order) => order.id))
         const previousOrderIds = new Set(previousOrders.map((order) => order.id))
-        const currentItems = validItems.filter((item) => currentOrderIds.has(item.order_id))
-        const previousItems = validItems.filter((item) => previousOrderIds.has(item.order_id))
+        const currentItems = items.filter((item) => currentOrderIds.has(item.order_id))
+        const previousItems = items.filter((item) => previousOrderIds.has(item.order_id))
 
         const currentTotalSales = currentOrders.reduce(
           (total, order) => total + (Number(order.total_amount) || 0), 0,
@@ -350,7 +376,7 @@ export default function AdminReportsPage() {
     return () => {
       active = false
     }
-  }, [period, navigate])
+  }, [period, navigate, reloadKey])
 
   async function handleLogout() {
     const { error: logoutError } = await supabase.auth.signOut()
@@ -359,6 +385,62 @@ export default function AdminReportsPage() {
       return
     }
     navigate('/admin/login', { replace: true })
+  }
+
+  async function handleSearchTransactions(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSearchingHistory(true)
+    setRecentOrdersLoading(true)
+    setRecentOrdersError('')
+    try {
+      let query = supabase
+        .from('orders')
+        .select('id, order_number, created_at, channel, customer_name, payment_status, fulfillment_status, total_amount, exclude_from_reports')
+        .order('created_at', { ascending: false })
+        .limit(100)
+
+      const orderNumberQuery = historySearch.trim()
+      if (orderNumberQuery) query = query.ilike('order_number', `%${orderNumberQuery}%`)
+      const { data, error: searchError } = await query
+      if (searchError) throw new Error(searchError.message)
+      setRecentOrders((data ?? []) as ReportOrderRow[])
+      setReportActionMessage(orderNumberQuery
+        ? `Hasil pencarian nomor pesanan “${orderNumberQuery}”: ${data?.length ?? 0} transaksi.`
+        : 'Menampilkan 100 transaksi terbaru.')
+    } catch (searchError) {
+      console.error('Pencarian riwayat transaksi gagal:', searchError)
+      setRecentOrdersError(searchError instanceof Error ? searchError.message : 'Pencarian transaksi gagal.')
+    } finally {
+      setSearchingHistory(false)
+      setRecentOrdersLoading(false)
+    }
+  }
+
+  async function handleToggleReportExclusion(order: ReportOrderRow) {
+    const exclude = !order.exclude_from_reports
+    const action = exclude ? 'mengeluarkan' : 'memasukkan kembali'
+    const confirmed = window.confirm(
+      `Yakin ingin ${action} transaksi ${order.order_number} ${exclude ? 'dari' : 'ke'} laporan?\n\nData transaksi tidak dihapus. Perubahan akan memengaruhi omzet, jumlah transaksi, dan produk terlaris.`,
+    )
+    if (!confirmed) return
+
+    setUpdatingOrderId(order.id)
+    setReportActionMessage('')
+    try {
+      const { error: actionError } = await supabase.rpc('admin_set_order_report_excluded', {
+        p_order_id: order.id,
+        p_excluded: exclude,
+      })
+      if (actionError) throw new Error(actionError.message)
+      setReportActionMessage(`Transaksi ${order.order_number} berhasil ${exclude ? 'dikecualikan dari' : 'dimasukkan kembali ke'} laporan. Riwayat transaksi tetap tersimpan.`)
+      setRecentOrders((current) => current.map((item) => item.id === order.id ? { ...item, exclude_from_reports: exclude } : item))
+      setReloadKey((key) => key + 1)
+    } catch (actionError) {
+      console.error('Gagal mengubah status laporan transaksi:', actionError)
+      setReportActionMessage(actionError instanceof Error ? `Perubahan gagal: ${actionError.message}. Pastikan SQL migrasi Pengaturan & Backup sudah dijalankan.` : 'Perubahan gagal. Pastikan SQL migrasi sudah dijalankan.')
+    } finally {
+      setUpdatingOrderId(null)
+    }
   }
 
   const largestSalesPoint = Math.max(0, ...(report?.salesSeries.map((point) => point.total) ?? []))
@@ -485,11 +567,55 @@ export default function AdminReportsPage() {
                 <div className="admin-report-empty">Belum ada produk yang terjual pada periode ini.</div>
               )}
               <p className="admin-report-footnote">
-                Hanya pesanan berstatus lunas yang dihitung. Transaksi uji yang memakai nama produk “TEST TRANSAKSI - JANGAN DIJUAL” sengaja dikecualikan agar tidak memengaruhi angka penjualan.
+                Hanya pesanan berstatus lunas, tidak dibatalkan, dan tidak dikecualikan oleh admin yang dihitung dalam laporan.
               </p>
             </section>
           </>
         ) : null}
+
+        <section className="admin-report-panel admin-report-exclusion-panel">
+          <div className="admin-report-panel-heading">
+            <div>
+              <h2>Riwayat transaksi dan laporan</h2>
+              <p>100 transaksi terbaru. Keluarkan transaksi yang tidak ingin dihitung tanpa menghapus riwayatnya.</p>
+            </div>
+          </div>
+          <form className="admin-report-history-search" onSubmit={handleSearchTransactions}>
+            <label htmlFor="admin-report-order-search">Cari transaksi lama berdasarkan nomor pesanan</label>
+            <div>
+              <input id="admin-report-order-search" value={historySearch} onChange={(event) => setHistorySearch(event.target.value)} maxLength={80} placeholder="Contoh: OB-20261012..." />
+              <button type="submit" className="admin-action-button" disabled={searchingHistory || recentOrdersLoading}>{searchingHistory ? 'Mencari...' : 'Cari'}</button>
+              <button type="button" className="admin-outline-button" disabled={searchingHistory || recentOrdersLoading} onClick={() => { setHistorySearch(''); setReloadKey((key) => key + 1) }}>100 terbaru</button>
+            </div>
+          </form>
+          {reportActionMessage && <div className="admin-report-action-message" role="status">{reportActionMessage}</div>}
+          {recentOrdersError && <div className="admin-data-warning" role="alert">{recentOrdersError}</div>}
+          {recentOrdersLoading ? (
+            <div className="admin-report-empty">Memuat daftar transaksi...</div>
+          ) : recentOrders.length === 0 ? (
+            <div className="admin-report-empty">Belum ada riwayat transaksi.</div>
+          ) : (
+            <div className="admin-report-transactions-scroll">
+              <table className="admin-report-transactions-table">
+                <thead><tr><th>Tanggal</th><th>Nomor Pesanan</th><th>Pelanggan</th><th>Status Bayar</th><th>Total</th><th>Status Laporan</th><th>Aksi</th></tr></thead>
+                <tbody>
+                  {recentOrders.map((order) => (
+                    <tr key={order.id} className={order.exclude_from_reports ? 'excluded' : ''}>
+                      <td>{new Date(order.created_at).toLocaleDateString('id-ID')}</td>
+                      <td><strong>{order.order_number}</strong><small>{order.channel === 'online' ? 'Online' : 'Offline'}</small></td>
+                      <td>{order.customer_name}</td>
+                      <td>{order.payment_status === 'paid' ? 'Lunas' : order.payment_status === 'proof_submitted' ? 'Menunggu verifikasi' : order.payment_status === 'rejected' ? 'Ditolak' : order.payment_status === 'refunded' ? 'Refund' : 'Belum lunas'}</td>
+                      <td>{formatRupiah(Number(order.total_amount) || 0)}</td>
+                      <td>{order.exclude_from_reports ? 'Dikecualikan' : 'Masuk laporan'}</td>
+                      <td><button type="button" className={`admin-outline-button ${order.exclude_from_reports ? '' : 'admin-report-exclude-button'}`} onClick={() => void handleToggleReportExclusion(order)} disabled={updatingOrderId === order.id}>{updatingOrderId === order.id ? 'Menyimpan...' : order.exclude_from_reports ? 'Masukkan kembali' : 'Keluarkan'}</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="admin-report-footnote">Mengeluarkan transaksi hanya mengubah apakah transaksi dihitung oleh Dashboard dan Laporan. Data transaksi, detail item, pembayaran, dan catatan stok tidak dihapus. Untuk memulihkan cadangan atau menandai transaksi, gunakan Pengaturan.</p>
+        </section>
       </section>
     </main>
   )

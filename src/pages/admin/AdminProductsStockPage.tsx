@@ -609,6 +609,41 @@ async function handlePhotoUpload(
     setMessage('')
   }
 
+  async function handleArchiveProduct(product: Product) {
+    if (!product.is_active) {
+      setMessage(`Produk "${product.name}" sudah nonaktif. Gunakan Edit Produk untuk mengaktifkannya kembali.`)
+      return
+    }
+
+    const confirmed = window.confirm(
+      `Sembunyikan "${product.name}" dari katalog pelanggan?\n\nProduk tidak dihapus permanen. Riwayat transaksi, detail penjualan, dan pergerakan stok tetap disimpan. Produk dapat diaktifkan lagi lewat Edit Produk.`,
+    )
+    if (!confirmed) return
+
+    setPageError('')
+    setMessage('')
+    try {
+      const { data, error } = await supabase
+        .from('products')
+        .update({ is_active: false })
+        .eq('id', product.id)
+        .select('id')
+        .maybeSingle()
+
+      if (error || !data) {
+        setPageError(`Produk belum berhasil diarsipkan: ${error?.message || 'Izin database menolak perubahan.'}`)
+        return
+      }
+
+      setMessage(`"${product.name}" disembunyikan dari katalog. Riwayat penjualannya tetap tersimpan.`)
+      setEditingProduct(null)
+      setReloadKey((key) => key + 1)
+    } catch (error) {
+      console.error('Gagal mengarsipkan produk:', error)
+      setPageError('Produk belum berhasil diarsipkan. Silakan coba kembali.')
+    }
+  }
+
   async function handleUpdateProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!editingProduct) return
@@ -1242,6 +1277,15 @@ async function handlePhotoUpload(
                         >
                           Edit Produk
                         </button>
+                        {product.is_active && (
+                          <button
+                            type="button"
+                            className="admin-outline-button admin-product-archive-button"
+                            onClick={() => void handleArchiveProduct(product)}
+                          >
+                            Hapus dari Katalog
+                          </button>
+                        )}
                       </div>
                     </div>
 

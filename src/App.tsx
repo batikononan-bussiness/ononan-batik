@@ -5,6 +5,7 @@ import AdminLoginPage from './pages/admin/AdminLoginPage'
 import AdminDashboardPage from './pages/admin/AdminDashboardPage'
 import AdminOnlineOrdersPage from './pages/admin/AdminOnlineOrdersPage'
 import AdminReportsPage from './pages/admin/AdminReportsPage'
+import AdminSettingsPage from './pages/admin/AdminSettingsPage'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import {
   BrowserRouter,
@@ -20,6 +21,7 @@ import './Checkout.css'
 import './OrderEmptyBackground.css'
 import { createOnlineOrder, type CreatedOnlineOrder, type OnlinePaymentMethod } from './lib/checkout'
 import { fetchOnlineOrderStatus, submitOnlinePaymentProof, type OnlineOrderStatus } from './lib/orderTracking'
+import { DEFAULT_PUBLIC_BUSINESS_PROFILE, fetchPublicBusinessProfile } from './lib/storeSettings'
 
 
 import {
@@ -228,25 +230,47 @@ function SiteHeader() {
   )
 }
 
+function safePublicUrl(value: string) {
+  if (!value.trim()) return ''
+  try {
+    const url = new URL(value.trim())
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : ''
+  } catch {
+    return ''
+  }
+}
+
 function SiteFooter() {
+  const [businessProfile, setBusinessProfile] = useState(DEFAULT_PUBLIC_BUSINESS_PROFILE)
+
+  useEffect(() => {
+    let active = true
+    fetchPublicBusinessProfile().then((nextProfile) => {
+      if (active) setBusinessProfile(nextProfile)
+    })
+    return () => { active = false }
+  }, [])
+
+  const instagramUrl = safePublicUrl(businessProfile.instagram_url)
+  const facebookUrl = safePublicUrl(businessProfile.facebook_url)
+  const whatsappDigits = businessProfile.whatsapp_number.replace(/\D/g, '')
+  const whatsappUrl = whatsappDigits.length >= 8 ? `https://wa.me/${whatsappDigits}` : ''
+
   return (
     <footer className="site-footer">
       <span className="footer-label">TEMUKAN KAMI</span>
-
       <div className="footer-social">
         <div className="social-item">
           <SocialIcon type="instagram" />
-          <span>@ononan_batik.id</span>
+          {instagramUrl ? <a href={instagramUrl} target="_blank" rel="noreferrer">{businessProfile.instagram_handle}</a> : <span>{businessProfile.instagram_handle}</span>}
         </div>
-
         <div className="social-item">
           <SocialIcon type="facebook" />
-          <span>Ononanbatik</span>
+          {facebookUrl ? <a href={facebookUrl} target="_blank" rel="noreferrer">{businessProfile.facebook_name}</a> : <span>{businessProfile.facebook_name}</span>}
         </div>
-
         <div className="social-item">
           <SocialIcon type="whatsapp" />
-          <span>+62 852-1337-5596</span>
+          {whatsappUrl ? <a href={whatsappUrl} target="_blank" rel="noreferrer">{businessProfile.whatsapp_display}</a> : <span>{businessProfile.whatsapp_display}</span>}
         </div>
       </div>
     </footer>
@@ -400,77 +424,72 @@ function ProfileInfoIcon({ kind }: { kind: ProfileIconKind }) {
   )
 }
 
-// GANTI kedua nilai ini dengan informasi resmi toko.
-const PROFILE_ADDRESS = 'Jalan Semboja No 58  RT04/RW03 Kelurahan Pakembaran, Kec.Slawi, Kab.Tegal, Jawa Tengah'
-const PROFILE_OPERATING_HOURS = 'Senin-Sabtu, Jam 08.00-17.00'
-
 function ProfilePage() {
+  const [businessProfile, setBusinessProfile] = useState(DEFAULT_PUBLIC_BUSINESS_PROFILE)
+
+  useEffect(() => {
+    let active = true
+    fetchPublicBusinessProfile().then((nextProfile) => {
+      if (active) setBusinessProfile(nextProfile)
+    })
+    return () => { active = false }
+  }, [])
+
   return (
     <PageLayout>
       <div className="profile-background">
-      <section className="page-intro profile-intro">
-        <p className="eyebrow">TENTANG ONONAN BATIK</p>
-        <h1>Beragam batik, untuk beragam cerita.</h1>
-        <p>
-          Mengenal Ononan Batik, pilihan kain batik dari berbagai
-          daerah untuk memenuhi kebutuhan grosir maupun eceran.
-        </p>
-      </section>
+        <section className="page-intro profile-intro">
+          <p className="eyebrow">TENTANG ONONAN BATIK</p>
+          <h1>Beragam batik, untuk beragam cerita.</h1>
+          <p>
+            Mengenal Ononan Batik, pilihan kain batik dari berbagai
+            daerah untuk memenuhi kebutuhan grosir maupun eceran.
+          </p>
+        </section>
 
-      <section className="profile-info-grid" aria-label="Informasi toko">
-        <article className="profile-info-card">
-          <div className="profile-info-icon">
-            <ProfileInfoIcon kind="pin" />
-          </div>
-          <div>
-            <h2>Alamat</h2>
-            <p>{PROFILE_ADDRESS}</p>
-          </div>
-        </article>
+        <section className="profile-info-grid" aria-label="Informasi toko">
+          <article className="profile-info-card">
+            <div className="profile-info-icon"><ProfileInfoIcon kind="pin" /></div>
+            <div>
+              <h2>Alamat</h2>
+              <p>{businessProfile.address || DEFAULT_PUBLIC_BUSINESS_PROFILE.address}</p>
+            </div>
+          </article>
+          <article className="profile-info-card">
+            <div className="profile-info-icon"><ProfileInfoIcon kind="clock" /></div>
+            <div>
+              <h2>Hari dan Jam Operasional</h2>
+              <p>{businessProfile.operating_hours || DEFAULT_PUBLIC_BUSINESS_PROFILE.operating_hours}</p>
+            </div>
+          </article>
+        </section>
 
-        <article className="profile-info-card">
-          <div className="profile-info-icon">
-            <ProfileInfoIcon kind="clock" />
-          </div>
-          <div>
-            <h2>Hari dan Jam Operasional</h2>
-            <p>{PROFILE_OPERATING_HOURS}</p>
-          </div>
-        </article>
-      </section>
+        <section className="profile-story-panel">
+          <span className="panel-kicker">CERITA KAMI</span>
+          <h2>Menemukan batik dari berbagai daerah dalam satu tempat.</h2>
+          <p>
+            Ononan Batik menghadirkan beragam pilihan kain batik,
+            tidak hanya batik Tegalan, tetapi juga batik dari daerah
+            lain seperti Pekalongan dan berbagai sentra batik lainnya.
+            Sebagai reseller, Ononan Batik melayani penjualan grosir
+            maupun eceran untuk memenuhi kebutuhan pelanggan.
+          </p>
+          <p>
+            Dengan beragam pilihan batik dari berbagai daerah,
+            pelanggan dapat menemukan kain dan motif yang sesuai
+            dengan kebutuhan, baik untuk penggunaan pribadi maupun
+            untuk keperluan usaha.
+          </p>
+        </section>
 
-      <section className="profile-story-panel">
-        <span className="panel-kicker">CERITA KAMI</span>
-        <h2>Menemukan batik dari berbagai daerah dalam satu tempat.</h2>
-        <p>
-          Ononan Batik menghadirkan beragam pilihan kain batik,
-          tidak hanya batik Tegalan, tetapi juga batik dari daerah
-          lain seperti Pekalongan dan berbagai sentra batik lainnya.
-          Sebagai reseller, Ononan Batik melayani penjualan grosir
-          maupun eceran untuk memenuhi kebutuhan pelanggan.
-        </p>
-        <p>
-          Dengan beragam pilihan batik dari berbagai daerah,
-          pelanggan dapat menemukan kain dan motif yang sesuai
-          dengan kebutuhan, baik untuk penggunaan pribadi maupun
-          untuk keperluan usaha.
-        </p>
-      </section>
-
-      <section className="profile-branches">
-        <div className="profile-info-icon">
-          <ProfileInfoIcon kind="house" />
-        </div>
-        <p>
-          Pekalongan(Panjang), Slawi(Pakembaran) Tegal
-        </p>
-      </section>
+        <section className="profile-branches">
+          <div className="profile-info-icon"><ProfileInfoIcon kind="house" /></div>
+          <p> Panjang (Pekalongan) dan Pakembaran (Slawi) Kabupaten Tegal.</p>
+        </section>
       </div>
     </PageLayout>
   )
 }
-
-
 
 function formatRupiah(value: number) {
   return new Intl.NumberFormat('id-ID', {
@@ -1694,6 +1713,7 @@ function AppRoutes() {
 <Route path="/admin/transactions" element={<AdminTransactionsPage />} />
       <Route path="/admin/online-orders" element={<AdminOnlineOrdersPage />} />
       <Route path="/admin/reports" element={<AdminReportsPage />} />
+      <Route path="/admin/settings" element={<AdminSettingsPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )

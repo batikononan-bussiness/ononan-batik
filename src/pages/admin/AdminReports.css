@@ -305,3 +305,112 @@
     min-width: 56px;
   }
 }
+
+
+.admin-report-exclusion-panel {
+  margin-top: 20px;
+}
+
+.admin-report-action-message {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid #b8d5bc;
+  background: #edf5ed;
+  color: #28623b;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.admin-report-transactions-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.admin-report-transactions-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 11px;
+}
+
+.admin-report-transactions-table th {
+  padding: 12px 11px;
+  border-bottom: 1px solid #d9c7b6;
+  background: #f4ebe1;
+  color: #60432f;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.admin-report-transactions-table td {
+  padding: 12px 11px;
+  border-bottom: 1px solid #eee3d8;
+  color: #604f41;
+  vertical-align: middle;
+}
+
+.admin-report-transactions-table td strong,
+.admin-report-transactions-table td small {
+  display: block;
+}
+
+.admin-report-transactions-table td strong {
+  color: #342319;
+  font-size: 11px;
+}
+
+.admin-report-transactions-table td small {
+  margin-top: 4px;
+  color: #89796b;
+  font-size: 10px;
+}
+
+.admin-report-transactions-table tr.excluded {
+  background: #f8efed;
+}
+
+.admin-report-exclude-button {
+  border-color: #c99a91;
+  color: #8f3930;
+  white-space: nowrap;
+}
+
+.admin-report-exclude-button:hover {
+  background: #f9eeeb;
+}
+
+.admin-report-transactions-table .admin-outline-button {
+  padding: 8px 10px;
+  font-size: 10px;
+}
+
+
+.admin-report-history-search {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.admin-report-history-search label {
+  color: #60432f;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.admin-report-history-search > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-report-history-search input {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 9px 11px;
+  border: 1px solid #e5d9cc;
+  background: #fffaf4;
+  color: #342319;
+  font-size: 12px;
+}
