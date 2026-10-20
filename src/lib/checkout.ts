@@ -1,6 +1,6 @@
 import { supabase } from './supabaseClient'
 
-export type OnlinePaymentMethod = 'bank_transfer' | 'qris'
+export type OnlinePaymentMethod = 'bank_transfer'
 
 export type CreateOnlineOrderInput = {
   items: Array<{ variant_id: string; quantity: number }>
@@ -22,7 +22,8 @@ export type CreatedOnlineOrder = {
   shipping_cost: number | string
   total_amount: number | string
   shipping_note: string
-  stock_reserved_until: string
+  created_at: string
+  stock_reserved_until: string | null
   line_count: number
   total_units: number
 }

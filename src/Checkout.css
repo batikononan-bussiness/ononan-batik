@@ -177,7 +177,7 @@
   .customer-history-actions .button { width: 100%; }
 }
 
-/* Nota online: hanya tampil di tracking bila pembayaran sudah terverifikasi */
+/* Nota online: tampil setelah checkout dan diperbarui mengikuti status pesanan */
 .online-receipt-print-area {
   margin-top: 22px;
   padding: clamp(18px, 3vw, 30px);
@@ -487,4 +487,127 @@
 .customer-history-actions .button-secondary:hover {
   color: #251811;
   background: #f0e4d7;
+}
+
+/* Alur nota + konfirmasi WhatsApp */
+.checkout-fixed-payment {
+  display: grid;
+  gap: 6px;
+  padding: 13px 15px;
+  border: 1px solid #cbb8a5;
+  background: #f8f1e9;
+  color: #342319;
+}
+.checkout-fixed-payment strong { font-size: 14px; }
+.checkout-fixed-payment p { margin: 0; color: #715d4c; font-size: 11px; line-height: 1.8; }
+.checkout-whatsapp-button { display: flex; width: 100%; align-items: center; justify-content: center; margin-top: 14px; text-decoration: none; }
+.checkout-cancel-order { margin-top: 12px; }
+.checkout-notice.order-status-error { border-color: #dcc0b8; background: #f5e8e4; color: #8b4338; }
+.order-receipt-status {
+  display: block;
+  margin: 16px 0;
+  padding: 12px 14px;
+  border: 1px solid #e0ca9f;
+  background: #faf0dc;
+  color: #855a18;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.7;
+  letter-spacing: .03em;
+}
+.order-receipt-status.confirmed { border-color: #c4d0bd; background: #edf3e9; color: #365c36; }
+.order-receipt-status.rejected { border-color: #dcc0b8; background: #f5e8e4; color: #8b4338; }
+.order-receipt-rejection, .order-receipt-notes {
+  margin: 14px 0;
+  padding: 13px 14px;
+  border: 1px solid #e2d5c8;
+  background: #fffaf4;
+  color: #342319;
+}
+.order-receipt-rejection { border-color: #dcc0b8; background: #f5e8e4; color: #8b4338; }
+.order-receipt-rejection p, .order-receipt-notes p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; line-height: 1.8; }
+.order-receipt-rejection strong, .order-receipt-notes strong { font-size: 11px; }
+@media print {
+  .order-receipt-status.pending, .order-receipt-status.confirmed, .order-receipt-status.rejected,
+  .order-receipt-rejection, .order-receipt-notes { background: #fff !important; color: #000 !important; border-color: #777 !important; }
+}
+
+
+/* Tata letak detail pelanggan pada nota online agar label dan isi tidak menempel. */
+.order-receipt-customer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
+  margin: 20px 0;
+  padding: 17px 0;
+  border-bottom: 1px solid var(--line, #e5d9cc);
+}
+.order-receipt-customer > div {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+}
+.order-receipt-customer span {
+  color: #88796b;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.order-receipt-customer strong {
+  color: #342319;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.order-receipt-customer .order-receipt-address { grid-column: 1 / -1; }
+
+/* Perjelas tombol sekunder pada halaman nota: Batalkan Pesanan. */
+.checkout-created > .checkout-cancel-order {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  min-height: 46px !important;
+  margin-top: 12px !important;
+  padding: 12px 16px !important;
+  border: 1px solid #98704e !important;
+  border-radius: 0 !important;
+  background: #fffaf4 !important;
+  color: #342319 !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: 1.5 !important;
+  text-align: center !important;
+  opacity: 1 !important;
+  text-decoration: none !important;
+}
+.checkout-created > .checkout-cancel-order:hover:not(:disabled) {
+  background: #f0e4d7 !important;
+  color: #251811 !important;
+  border-color: #60432f !important;
+}
+.checkout-created > .checkout-cancel-order:disabled {
+  color: #6c5a4a !important;
+  opacity: .7 !important;
+}
+
+/* Pastikan tombol Tambah produk lain tidak menjadi kotak kosong. */
+.cart-items-heading > .button.button-secondary {
+  color: #342319 !important;
+  background: #fffaf4 !important;
+  border: 1px solid #98704e !important;
+  text-decoration: none !important;
+  font-weight: 600;
+}
+.cart-items-heading > .button.button-secondary:hover {
+  color: #251811 !important;
+  background: #f0e4d7 !important;
+  border-color: #60432f !important;
+}
+
+@media (max-width: 580px) {
+  .order-receipt-customer { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .order-receipt-customer .order-receipt-address { grid-column: auto; }
 }

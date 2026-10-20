@@ -9,7 +9,9 @@ type ReportPeriod = 'week' | 'month' | 'year'
 
 type PaidOrder = {
   id: string
-  created_at: string
+  sales_recognized_at: string
+  subtotal: number | string | null
+  shipping_cost: number | string | null
   total_amount: number | string | null
   channel: string
 }
@@ -18,12 +20,23 @@ type ReportOrderRow = {
   id: string
   order_number: string
   created_at: string
+  sales_recognized_at: string | null
   channel: string
   customer_name: string
   payment_status: string
   fulfillment_status: string
+  subtotal: number | string | null
+  shipping_cost: number | string | null
   total_amount: number | string | null
+  rejection_reason: string | null
+  shipping_confirmed_at: string | null
   exclude_from_reports: boolean
+}
+
+function isReportEligibleOrder(order: ReportOrderRow) {
+  return order.payment_status === 'paid'
+    && order.fulfillment_status !== 'cancelled'
+    && Boolean(order.sales_recognized_at)
 }
 
 type SalesItem = {
@@ -49,6 +62,8 @@ type TrendInfo = { symbol: string; text: string; tone: TrendTone }
 
 type ReportData = {
   totalSales: number
+  productSales: number
+  shippingSales: number
   transactionCount: number
   unitsSold: number
   totalSalesTrend: TrendInfo
@@ -250,7 +265,7 @@ export default function AdminReportsPage() {
 
         const { data: recentRows, error: recentRowsError } = await supabase
           .from('orders')
-          .select('id, order_number, created_at, channel, customer_name, payment_status, fulfillment_status, total_amount, exclude_from_reports')
+          .select('id, order_number, created_at, sales_recognized_at, channel, customer_name, payment_status, fulfillment_status, subtotal, shipping_cost, total_amount, rejection_reason, shipping_confirmed_at, exclude_from_reports')
           .order('created_at', { ascending: false })
           .limit(100)
 
@@ -270,13 +285,13 @@ export default function AdminReportsPage() {
         // selalu membandingkan rentang yang setara untuk mingguan/bulanan/tahunan.
         const { data: orderRows, error: ordersError } = await supabase
           .from('orders')
-          .select('id, created_at, total_amount, channel')
+          .select('id, sales_recognized_at, subtotal, shipping_cost, total_amount, channel')
           .eq('payment_status', 'paid')
           .neq('fulfillment_status', 'cancelled')
           .eq('exclude_from_reports', false)
-          .gte('created_at', previousRange.start.toISOString())
-          .lt('created_at', end.toISOString())
-          .order('created_at', { ascending: true })
+          .gte('sales_recognized_at', previousRange.start.toISOString())
+          .lt('sales_recognized_at', end.toISOString())
+          .order('sales_recognized_at', { ascending: true })
 
         if (!active) return
         if (ordersError) throw new Error(`Data transaksi: ${ordersError.message}`)
@@ -298,11 +313,11 @@ export default function AdminReportsPage() {
         // Pengecualian laporan tersimpan pada orders.exclude_from_reports.
         // Ini membuat status yang dikelola admin konsisten antara grafik dan daftar transaksi.
         const currentOrders = orders.filter((order) => {
-          const timestamp = new Date(order.created_at).getTime()
+          const timestamp = new Date(order.sales_recognized_at).getTime()
           return timestamp >= start.getTime() && timestamp < end.getTime()
         })
         const previousOrders = orders.filter((order) => {
-          const timestamp = new Date(order.created_at).getTime()
+          const timestamp = new Date(order.sales_recognized_at).getTime()
           return timestamp >= previousRange.start.getTime() && timestamp < previousRange.end.getTime()
         })
         const currentOrderIds = new Set(currentOrders.map((order) => order.id))
@@ -316,6 +331,12 @@ export default function AdminReportsPage() {
         const previousTotalSales = previousOrders.reduce(
           (total, order) => total + (Number(order.total_amount) || 0), 0,
         )
+        const currentProductSales = currentOrders.reduce(
+          (total, order) => total + (Number(order.subtotal) || 0), 0,
+        )
+        const currentShippingSales = currentOrders.reduce(
+          (total, order) => total + (Number(order.shipping_cost) || 0), 0,
+        )
         const currentUnitsSold = currentItems.reduce(
           (total, item) => total + (Number(item.quantity) || 0), 0,
         )
@@ -327,7 +348,7 @@ export default function AdminReportsPage() {
         const bucketByKey = new Map(salesSeries.map((bucket) => [bucket.key, bucket]))
 
         for (const order of currentOrders) {
-          const orderDate = new Date(order.created_at)
+          const orderDate = new Date(order.sales_recognized_at)
           const key = period === 'year' ? monthKey(orderDate) : dateKey(orderDate)
           const bucket = bucketByKey.get(key)
           if (bucket) bucket.total += Number(order.total_amount) || 0
@@ -347,6 +368,8 @@ export default function AdminReportsPage() {
         if (!active) return
         setReport({
           totalSales: currentTotalSales,
+          productSales: currentProductSales,
+          shippingSales: currentShippingSales,
           transactionCount: currentOrders.length,
           unitsSold: currentUnitsSold,
           totalSalesTrend: getTrendInfo(currentTotalSales, previousTotalSales),
@@ -395,7 +418,7 @@ export default function AdminReportsPage() {
     try {
       let query = supabase
         .from('orders')
-        .select('id, order_number, created_at, channel, customer_name, payment_status, fulfillment_status, total_amount, exclude_from_reports')
+        .select('id, order_number, created_at, sales_recognized_at, channel, customer_name, payment_status, fulfillment_status, subtotal, shipping_cost, total_amount, rejection_reason, shipping_confirmed_at, exclude_from_reports')
         .order('created_at', { ascending: false })
         .limit(100)
 
@@ -417,6 +440,10 @@ export default function AdminReportsPage() {
   }
 
   async function handleToggleReportExclusion(order: ReportOrderRow) {
+    if (!isReportEligibleOrder(order)) {
+      setReportActionMessage('Hanya transaksi yang sudah lunas dan belum dibatalkan atau ditolak yang dapat dimasukkan atau dikecualikan dari laporan.')
+      return
+    }
     const exclude = !order.exclude_from_reports
     const action = exclude ? 'mengeluarkan' : 'memasukkan kembali'
     const confirmed = window.confirm(
@@ -482,7 +509,7 @@ export default function AdminReportsPage() {
           <>
             <section className="admin-report-summary-grid" aria-label="Ringkasan penjualan">
               <article className="admin-report-summary-card">
-                <span>Total Penjualan</span>
+                <span>Total Penjualan (Produk + Ongkir)</span>
                 <strong>{formatRupiah(report.totalSales)}</strong>
                 <div className={`admin-report-trend ${report.totalSalesTrend.tone}`} aria-label={report.totalSalesTrend.text}>
                   <span className="admin-report-trend-symbol" aria-hidden="true">{report.totalSalesTrend.symbol}</span>
@@ -490,6 +517,18 @@ export default function AdminReportsPage() {
                 </div>
                 <p>{report.rangeLabel}</p>
                 <p className="admin-report-card-context">{report.comparisonLabel}</p>
+              </article>
+              <article className="admin-report-summary-card">
+                <span>Penjualan Produk</span>
+                <strong>{formatRupiah(report.productSales)}</strong>
+                <p>Subtotal seluruh produk pada pesanan lunas</p>
+                <p className="admin-report-card-context">{report.rangeLabel}</p>
+              </article>
+              <article className="admin-report-summary-card">
+                <span>Total Ongkos Kirim</span>
+                <strong>{formatRupiah(report.shippingSales)}</strong>
+                <p>Biaya kirim dari pesanan lunas</p>
+                <p className="admin-report-card-context">{report.rangeLabel}</p>
               </article>
               <article className="admin-report-summary-card">
                 <span>Transaksi Lunas</span>
@@ -597,19 +636,24 @@ export default function AdminReportsPage() {
           ) : (
             <div className="admin-report-transactions-scroll">
               <table className="admin-report-transactions-table">
-                <thead><tr><th>Tanggal</th><th>Nomor Pesanan</th><th>Pelanggan</th><th>Status Bayar</th><th>Total</th><th>Status Laporan</th><th>Aksi</th></tr></thead>
+                <thead><tr><th>Tanggal</th><th>Nomor Pesanan</th><th>Pelanggan</th><th>Status Pesanan</th><th>Nilai Produk</th><th>Ongkir</th><th>Total</th><th>Status Laporan</th><th>Aksi</th></tr></thead>
                 <tbody>
-                  {recentOrders.map((order) => (
-                    <tr key={order.id} className={order.exclude_from_reports ? 'excluded' : ''}>
-                      <td>{new Date(order.created_at).toLocaleDateString('id-ID')}</td>
-                      <td><strong>{order.order_number}</strong><small>{order.channel === 'online' ? 'Online' : 'Offline'}</small></td>
-                      <td>{order.customer_name}</td>
-                      <td>{order.payment_status === 'paid' ? 'Lunas' : order.payment_status === 'proof_submitted' ? 'Menunggu verifikasi' : order.payment_status === 'rejected' ? 'Ditolak' : order.payment_status === 'refunded' ? 'Refund' : 'Belum lunas'}</td>
-                      <td>{formatRupiah(Number(order.total_amount) || 0)}</td>
-                      <td>{order.exclude_from_reports ? 'Dikecualikan' : 'Masuk laporan'}</td>
-                      <td><button type="button" className={`admin-outline-button ${order.exclude_from_reports ? '' : 'admin-report-exclude-button'}`} onClick={() => void handleToggleReportExclusion(order)} disabled={updatingOrderId === order.id}>{updatingOrderId === order.id ? 'Menyimpan...' : order.exclude_from_reports ? 'Masukkan kembali' : 'Keluarkan'}</button></td>
-                    </tr>
-                  ))}
+                  {recentOrders.map((order) => {
+                    const reportEligible = isReportEligibleOrder(order)
+                    return (
+                      <tr key={order.id} className={reportEligible && order.exclude_from_reports ? 'excluded' : ''}>
+                        <td>{new Date(order.payment_status === 'paid' && order.sales_recognized_at ? order.sales_recognized_at : order.created_at).toLocaleDateString('id-ID')}</td>
+                        <td><strong>{order.order_number}</strong><small>{order.channel === 'online' ? 'Online' : 'Offline'}</small></td>
+                        <td>{order.customer_name}</td>
+                        <td>{order.fulfillment_status === 'cancelled' ? order.rejection_reason ? 'Ditolak' : 'Dibatalkan' : order.payment_status === 'paid' ? 'Lunas' : 'Menunggu konfirmasi'}</td>
+                        <td>{formatRupiah(Number(order.subtotal) || 0)}</td>
+                        <td>{order.shipping_confirmed_at ? formatRupiah(Number(order.shipping_cost) || 0) : 'Belum ditentukan'}</td>
+                        <td>{order.payment_status === 'paid' ? formatRupiah(Number(order.total_amount) || 0) : 'Belum final'}</td>
+                        <td>{!reportEligible ? 'Belum dihitung' : order.exclude_from_reports ? 'Dikecualikan' : 'Masuk laporan'}</td>
+                        <td>{reportEligible ? <button type="button" className={`admin-outline-button ${order.exclude_from_reports ? '' : 'admin-report-exclude-button'}`} onClick={() => void handleToggleReportExclusion(order)} disabled={updatingOrderId === order.id}>{updatingOrderId === order.id ? 'Menyimpan...' : order.exclude_from_reports ? 'Masukkan kembali' : 'Keluarkan'}</button> : <span className="admin-report-ineligible">—</span>}</td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>

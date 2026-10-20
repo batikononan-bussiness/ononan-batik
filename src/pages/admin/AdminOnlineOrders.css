@@ -40,3 +40,71 @@
 .aonline-review-actions { display: flex; flex-wrap: wrap; gap: 9px; }
 @media (max-width: 800px) { .aonline-card-heading { flex-direction: column; } .aonline-statuses { justify-content: flex-start; } .aonline-header-actions { justify-content: flex-start; } }
 @media (max-width: 500px) { .aonline-customer-grid { grid-template-columns: 1fr; } .aonline-address { grid-column: auto; } .aonline-item { flex-direction: column; gap: 7px; } .aonline-review-actions { flex-direction: column; } .aonline-review-actions button { width: 100%; } }
+
+/* Alur konfirmasi WhatsApp: satu keputusan admin setelah ongkir disepakati. */
+.aonline-status.pending { border-color: #e0ca9f; background: #faf0dc; color: #855a18; }
+.aonline-status.cancelled, .aonline-status.rejected { border-color: #dcc0b8; background: #f5e8e4; color: #8b4338; }
+.aonline-decision-panel { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 14px; margin-top: 18px; }
+.aonline-decision-panel .aonline-shipping-form { margin-top: 0; align-content: start; }
+.aonline-shipping-form > p { margin: 0; color: var(--admin-muted); font-size: 11px; line-height: 1.8; }
+.aonline-final-total-preview { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px; border: 1px solid var(--admin-line); background: #fffdf9; }
+.aonline-final-total-preview span { color: var(--admin-muted); font-size: 11px; }
+.aonline-final-total-preview strong { color: var(--admin-brown-900); text-align: right; font-size: 14px; }
+.aonline-final-total-preview small { grid-column: 1 / -1; color: var(--admin-muted); font-size: 10px; }
+.aonline-reject-form { display: grid; align-content: start; gap: 13px; padding: 18px; border: 1px solid #dcc0b8; background: #fff9f7; }
+.aonline-reject-form h3 { margin: 0; color: #8b4338; font-family: Georgia, 'Times New Roman', serif; font-size: 20px; font-weight: 400; }
+.aonline-reject-button { justify-self: start; border-color: #c88d82; color: #8b4338; }
+.aonline-preserve-lines { white-space: pre-wrap !important; }
+.aonline-rejection-message { margin-top: 16px; padding: 14px; border: 1px solid #dcc0b8; background: #f5e8e4; color: #8b4338; }
+.aonline-rejection-message strong { font-size: 12px; }
+.aonline-rejection-message p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.7; }
+.aonline-confirmed-message { margin-top: 16px; padding: 14px; border: 1px solid #c4d0bd; background: #edf3e9; color: #365c36; }
+.aonline-confirmed-message strong { font-size: 12px; }
+.aonline-confirmed-message p { margin: 6px 0 0; font-size: 11px; line-height: 1.7; }
+.aonline-warning { margin-top: 14px; }
+@media (max-width: 760px) { .aonline-decision-panel { grid-template-columns: 1fr; } }
+@media (max-width: 500px) { .aonline-reject-button { width: 100%; } }
+
+
+/* Cetak struk pesanan online dari dashboard admin. */
+.aonline-print-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0 4px; }
+.aonline-print-actions span { color: var(--admin-muted); font-size: 10px; line-height: 1.6; }
+.aonline-print-receipt { display: none; }
+.aonline-print-receipt-header { display: flex; justify-content: space-between; gap: 22px; padding-bottom: 16px; border-bottom: 1px solid #ded2c5; }
+.aonline-print-receipt-brand { margin: 0 0 8px; color: #60432f; font-size: 10px; font-weight: 800; letter-spacing: .18em; }
+.aonline-print-receipt-header h2 { margin: 0; font: 400 27px Georgia, 'Times New Roman', serif; color: #251811; }
+.aonline-print-receipt-header p { margin: 7px 0 0; color: #74665a; font-size: 10px; line-height: 1.6; }
+.aonline-print-receipt-number { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; text-align: right; }
+.aonline-print-receipt-number span { color: #74665a; font-size: 10px; }
+.aonline-print-receipt-number strong { color: #251811; font-size: 12px; overflow-wrap: anywhere; }
+.aonline-print-status { display: inline-block; margin: 14px 0; padding: 7px 10px; border: 1px solid #dec9a6; background: #faf0dc; color: #855a18; font-size: 10px; font-weight: 800; }
+.aonline-print-status.paid { border-color: #c4d0bd; background: #edf3e9; color: #365c36; }
+.aonline-print-status.rejected, .aonline-print-status.cancelled { border-color: #dcc0b8; background: #f5e8e4; color: #8b4338; }
+.aonline-print-customer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin: 8px 0 18px; padding: 14px 0; border-bottom: 1px solid #ded2c5; }
+.aonline-print-customer > div { display: grid; gap: 4px; min-width: 0; }
+.aonline-print-customer .full { grid-column: 1 / -1; }
+.aonline-print-customer span, .aonline-print-payment span, .aonline-print-totals span { color: #74665a; font-size: 10px; }
+.aonline-print-customer strong { color: #251811; font-size: 11px; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
+.aonline-print-items { width: 100%; border-collapse: collapse; color: #251811; font-size: 10px; text-align: left; }
+.aonline-print-items th { padding: 8px; border-bottom: 1px solid #ded2c5; background: #f4ece3; color: #60432f; }
+.aonline-print-items td { padding: 9px 8px; border-bottom: 1px solid #e8dfd6; vertical-align: top; }
+.aonline-print-items td strong, .aonline-print-items td small { display: block; }
+.aonline-print-items td small { margin-top: 4px; color: #74665a; font-size: 9px; line-height: 1.5; }
+.aonline-print-totals { display: grid; gap: 8px; width: min(100%, 320px); margin: 18px 0 16px auto; }
+.aonline-print-totals > div { display: flex; justify-content: space-between; gap: 18px; font-size: 10px; }
+.aonline-print-totals .grand { padding-top: 9px; border-top: 1px solid #bca994; font-size: 13px; font-weight: 800; }
+.aonline-print-payment { display: grid; grid-template-columns: 135px minmax(0, 1fr); gap: 8px 12px; padding: 12px 0; border-top: 1px solid #ded2c5; }
+.aonline-print-payment strong { color: #251811; font-size: 10px; overflow-wrap: anywhere; }
+.aonline-print-rejection { margin-top: 12px; padding: 10px; border: 1px solid #dcc0b8; color: #8b4338; }
+.aonline-print-rejection p, .aonline-print-notes { font-size: 10px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.aonline-print-thanks { margin-top: 20px; text-align: center; color: #60432f; font: italic 14px Georgia, 'Times New Roman', serif; }
+@media screen { .aonline-print-receipt { display: none !important; } }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body * { visibility: hidden !important; }
+  .aonline-print-target, .aonline-print-target * { visibility: visible !important; }
+  .aonline-print-target { display: block !important; position: fixed !important; left: 0 !important; top: 0 !important; z-index: 999999 !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: #fff !important; color: #000 !important; box-shadow: none !important; }
+  .aonline-print-target .aonline-print-items th { background: #eee !important; color: #000 !important; }
+  .aonline-print-target .aonline-print-items tr { break-inside: avoid; }
+  .aonline-print-target .aonline-print-receipt-header, .aonline-print-target .aonline-print-totals, .aonline-print-target .aonline-print-payment { break-inside: avoid; }
+}

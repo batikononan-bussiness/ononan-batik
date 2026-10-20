@@ -484,7 +484,7 @@ export default function AdminTransactionsPage() {
                       <td>{paymentMethodLabel(order.payment_method)}</td>
                       <td>{rupiah(order.total_amount)}</td>
                       <td><span className="admin-status-pill normal">{order.payment_status === 'paid' ? 'Lunas' : order.payment_status}</span></td>
-                      <td><button className="admin-outline-button" type="button" onClick={() => void loadReceipt(order.id)} disabled={receiptLoading}>{receiptLoading ? 'Memuat...' : 'Lihat nota'}</button></td>
+                      <td><button className="admin-outline-button" type="button" onClick={() => void loadReceipt(order.id)} disabled={receiptLoading}>{receiptLoading ? 'Memuat...' : 'Lihat / Cetak Struk'}</button></td>
                     </tr>
                   ))}
                 </tbody>

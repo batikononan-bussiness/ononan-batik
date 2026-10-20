@@ -9,6 +9,10 @@ import AdminSidebar from './AdminSidebar'
 type DashboardSummary = {
   todaySales: number
   yesterdaySales: number
+  todayProductSales: number
+  yesterdayProductSales: number
+  todayShippingSales: number
+  yesterdayShippingSales: number
   pendingOrders: number
   pendingCreatedToday: number
   pendingCreatedYesterday: number
@@ -20,6 +24,10 @@ type DashboardSummary = {
 const initialSummary: DashboardSummary = {
   todaySales: 0,
   yesterdaySales: 0,
+  todayProductSales: 0,
+  yesterdayProductSales: 0,
+  todayShippingSales: 0,
+  yesterdayShippingSales: 0,
   pendingOrders: 0,
   pendingCreatedToday: 0,
   pendingCreatedYesterday: 0,
@@ -134,7 +142,7 @@ export default function AdminDashboardPage() {
         const startOfTomorrow = new Date(startOfDay)
         startOfTomorrow.setDate(startOfTomorrow.getDate() + 1)
 
-        const pendingStatuses = ['unpaid', 'proof_submitted']
+        const pendingStatuses = ['unpaid', 'proof_submitted', 'rejected']
         const [
           salesResult,
           yesterdaySalesResult,
@@ -146,21 +154,21 @@ export default function AdminDashboardPage() {
         ] = await Promise.all([
           supabase
             .from('orders')
-            .select('total_amount')
+            .select('subtotal, shipping_cost, total_amount, sales_recognized_at')
             .eq('payment_status', 'paid')
             .neq('fulfillment_status', 'cancelled')
             .eq('exclude_from_reports', false)
-            .gte('created_at', startOfDay.toISOString())
-            .lt('created_at', startOfTomorrow.toISOString()),
+            .gte('sales_recognized_at', startOfDay.toISOString())
+            .lt('sales_recognized_at', startOfTomorrow.toISOString()),
 
           supabase
             .from('orders')
-            .select('total_amount')
+            .select('subtotal, shipping_cost, total_amount, sales_recognized_at')
             .eq('payment_status', 'paid')
             .neq('fulfillment_status', 'cancelled')
             .eq('exclude_from_reports', false)
-            .gte('created_at', startOfYesterday.toISOString())
-            .lt('created_at', startOfDay.toISOString()),
+            .gte('sales_recognized_at', startOfYesterday.toISOString())
+            .lt('sales_recognized_at', startOfDay.toISOString()),
 
           supabase
             .from('orders')
@@ -292,14 +300,17 @@ export default function AdminDashboardPage() {
           setDataError('')
         }
 
-        const sumSales = (orders: Array<{ total_amount: number | string | null }> | null) =>
-          (orders ?? []).reduce(
-            (total, order) => total + (Number(order.total_amount) || 0),
-            0,
-          )
+        const sumSalesColumn = (
+          orders: Array<{ total_amount: number | string | null; subtotal: number | string | null; shipping_cost: number | string | null; sales_recognized_at: string | null }> | null,
+          column: 'total_amount' | 'subtotal' | 'shipping_cost',
+        ) => (orders ?? []).reduce((total, order) => total + (Number(order[column]) || 0), 0)
 
-        const todaySales = sumSales(salesResult.data)
-        const yesterdaySales = sumSales(yesterdaySalesResult.data)
+        const todaySales = sumSalesColumn(salesResult.data, 'total_amount')
+        const yesterdaySales = sumSalesColumn(yesterdaySalesResult.data, 'total_amount')
+        const todayProductSales = sumSalesColumn(salesResult.data, 'subtotal')
+        const yesterdayProductSales = sumSalesColumn(yesterdaySalesResult.data, 'subtotal')
+        const todayShippingSales = sumSalesColumn(salesResult.data, 'shipping_cost')
+        const yesterdayShippingSales = sumSalesColumn(yesterdaySalesResult.data, 'shipping_cost')
 
         const criticalVariants = activeVariants.filter(
           (variant) =>
@@ -310,6 +321,10 @@ export default function AdminDashboardPage() {
         setSummary({
           todaySales,
           yesterdaySales,
+          todayProductSales,
+          yesterdayProductSales,
+          todayShippingSales,
+          yesterdayShippingSales,
           pendingOrders: pendingResult.data?.length ?? 0,
           pendingCreatedToday: pendingTodayResult.data?.length ?? 0,
           pendingCreatedYesterday: pendingYesterdayResult.data?.length ?? 0,
@@ -359,7 +374,19 @@ export default function AdminDashboardPage() {
       label: 'Omzet Hari Ini',
       value: formatRupiah(summary.todaySales),
       trend: getTrendInfo(summary.todaySales, summary.yesterdaySales, true),
-      context: 'Dibanding omzet kemarin',
+      context: 'Produk + ongkir · dibanding kemarin',
+    },
+    {
+      label: 'Penjualan Produk Hari Ini',
+      value: formatRupiah(summary.todayProductSales),
+      trend: getTrendInfo(summary.todayProductSales, summary.yesterdayProductSales, true),
+      context: 'Nilai produk saja',
+    },
+    {
+      label: 'Total Ongkir Hari Ini',
+      value: formatRupiah(summary.todayShippingSales),
+      trend: getTrendInfo(summary.todayShippingSales, summary.yesterdayShippingSales, true),
+      context: 'Ongkir dari pesanan yang sudah lunas',
     },
     {
       label: 'Pesanan Perlu Diperiksa',
@@ -438,9 +465,8 @@ export default function AdminDashboardPage() {
           <p className="admin-eyebrow">RINGKASAN TOKO</p>
           <h2>Data operasional Ononan Batik</h2>
           <p>
-            Omzet menghitung transaksi berstatus lunas yang dibuat hari ini.
-            Pesanan perlu diperiksa mencakup pembayaran yang belum lunas atau
-            bukti yang menunggu verifikasi. Stok kritis menghitung varian
+            Omzet menghitung subtotal produk ditambah ongkos kirim pada transaksi berstatus lunas yang dibuat hari ini. Dua komponen tersebut juga ditampilkan secara terpisah.
+            Pesanan perlu diperiksa mencakup pesanan online yang masih menunggu konfirmasi admin. Stok kritis menghitung varian
             aktif yang stoknya sama dengan atau di bawah batas minimum.
           </p>
           <p>

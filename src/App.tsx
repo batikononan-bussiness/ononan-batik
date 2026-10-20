@@ -20,7 +20,7 @@ import './App.css'
 import './Checkout.css'
 import './OrderEmptyBackground.css'
 import { createOnlineOrder, type CreatedOnlineOrder, type OnlinePaymentMethod } from './lib/checkout'
-import { fetchOnlineOrderStatus, submitOnlinePaymentProof, type OnlineOrderStatus } from './lib/orderTracking'
+import { cancelOnlineOrder, fetchOnlineOrderStatus, type OnlineOrderStatus } from './lib/orderTracking'
 import { DEFAULT_PUBLIC_BUSINESS_PROFILE, fetchPublicBusinessProfile } from './lib/storeSettings'
 
 
@@ -1024,6 +1024,119 @@ function OrderPage() {
   )
 }
 
+
+type OrderReceiptItem = {
+  productName: string
+  variantName: string | null
+  sku?: string | null
+  quantity: number
+  unitPrice: number | string
+  lineTotal: number | string
+  requestedSize?: string
+}
+
+type OnlineOrderReceiptProps = {
+  orderNumber: string
+  createdAt: string
+  customerName: string
+  customerPhone: string | null
+  customerAddress: string | null
+  paymentMethod: string
+  subtotal: number | string
+  shippingCost: number | string
+  totalAmount: number | string
+  shippingConfirmed: boolean
+  paymentStatus: string
+  fulfillmentStatus: string
+  rejectionReason: string | null
+  notes?: string | null
+  items: OrderReceiptItem[]
+}
+
+function OnlineOrderReceipt(props: OnlineOrderReceiptProps) {
+  const rejected = props.fulfillmentStatus === 'cancelled' && Boolean(props.rejectionReason)
+  const cancelled = props.fulfillmentStatus === 'cancelled' && !props.rejectionReason
+  const confirmed = props.paymentStatus === 'paid'
+  const completed = props.fulfillmentStatus === 'completed'
+  const tone = rejected || cancelled ? 'rejected' : confirmed ? 'confirmed' : 'pending'
+  const statusText = rejected
+    ? '✕ PESANAN DITOLAK'
+    : cancelled
+      ? 'PESANAN DIBATALKAN'
+      : confirmed
+        ? completed ? '✓ PESANAN SELESAI' : props.fulfillmentStatus === 'shipped' ? '✓ PEMESANAN BERHASIL · BARANG SEDANG DIANTAR' : '✓ PEMBAYARAN DIKONFIRMASI'
+        : 'PEMESANAN BERHASIL DICATAT · MENUNGGU KONFIRMASI ADMIN'
+
+  return (
+    <section className={`online-receipt-print-area order-receipt-${tone}`} aria-label="Nota pemesanan Ononan Batik">
+      <div className="online-receipt-header">
+        <div>
+          <p className="online-receipt-brand">ONONAN BATIK</p>
+          <h2>Nota Pemesanan</h2>
+          <p className="online-receipt-subtitle">Pemesanan online · Simpan nota ini untuk konfirmasi melalui WhatsApp</p>
+        </div>
+        <div className="online-receipt-order-meta">
+          <span>Nomor pesanan</span>
+          <strong>{props.orderNumber}</strong>
+          <span>{new Date(props.createdAt).toLocaleString('id-ID')}</span>
+        </div>
+      </div>
+
+      <div className={`order-receipt-status ${tone}`}>{statusText}</div>
+
+      {rejected && props.rejectionReason && (
+        <div className="order-receipt-rejection"><strong>Alasan penolakan</strong><p>{props.rejectionReason}</p></div>
+      )}
+
+      <div className="order-receipt-customer">
+        <div><span>Nama pelanggan</span><strong>{props.customerName || '—'}</strong></div>
+        <div><span>WhatsApp pelanggan</span><strong>{props.customerPhone || '—'}</strong></div>
+        <div className="order-receipt-address"><span>Alamat pengiriman</span><strong>{props.customerAddress || '—'}</strong></div>
+      </div>
+
+      <div className="online-receipt-table-wrap">
+        <table className="online-receipt-table">
+          <thead><tr><th>Produk</th><th>Harga</th><th>Jumlah</th><th>Subtotal</th></tr></thead>
+          <tbody>
+            {props.items.map((item, index) => (
+              <tr key={`${props.orderNumber}-${index}`}>
+                <td><strong>{item.productName}</strong><small>{item.variantName || 'Default'}{item.sku ? ` · ${item.sku}` : ''}{item.requestedSize ? ` · Ukuran: ${item.requestedSize}` : ''}</small></td>
+                <td>{formatRupiah(Number(item.unitPrice))}</td>
+                <td>{item.quantity}</td>
+                <td>{formatRupiah(Number(item.lineTotal))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="online-receipt-total-list">
+        <div><span>Subtotal produk</span><strong>{formatRupiah(Number(props.subtotal))}</strong></div>
+        <div><span>Ongkos kirim</span><strong>{props.shippingConfirmed ? formatRupiah(Number(props.shippingCost)) : rejected || cancelled ? 'Tidak ditetapkan' : 'Menunggu konfirmasi admin'}</strong></div>
+        <div className="online-receipt-grand-total"><span>{props.shippingConfirmed ? 'Total akhir' : rejected || cancelled ? 'Subtotal produk (pesanan tidak diproses)' : 'Total sementara'}</span><strong>{props.shippingConfirmed ? formatRupiah(Number(props.totalAmount)) : formatRupiah(Number(props.subtotal))}</strong></div>
+      </div>
+
+      <div className="online-receipt-payment-meta">
+        <div><span>Metode pembayaran</span><strong>{props.paymentMethod === 'bank_transfer' ? 'Transfer bank' : props.paymentMethod}</strong></div>
+        <div><span>Status pembayaran</span><strong>{confirmed ? 'Lunas · dikonfirmasi admin via WhatsApp' : rejected || cancelled ? 'Tidak diproses' : 'Menunggu konfirmasi admin'}</strong></div>
+      </div>
+
+      {props.notes && <div className="order-receipt-notes"><strong>Catatan pesanan</strong><p>{props.notes}</p></div>}
+      <p className="online-receipt-thanks">Terima kasih telah memesan di Ononan Batik.</p>
+      <p className="online-receipt-footnote">Nota ini adalah bukti pencatatan pesanan website. Pembayaran dinyatakan lunas setelah admin mengonfirmasi penerimaan pembayaran dan menyimpan konfirmasi di website.</p>
+      <div className="online-receipt-screen-actions">
+        <button className="button button-primary" type="button" onClick={() => window.print()}>Cetak Nota / Simpan PDF</button>
+        <span>Pilih “Save as PDF” pada jendela cetak untuk menyimpan nota.</span>
+      </div>
+    </section>
+  )
+}
+
+function getWhatsAppOrderUrl(phone: string, message: string) {
+  const digits = phone.replace(/\D/g, '')
+  return digits.length >= 8 ? `https://wa.me/${digits}?text=${encodeURIComponent(message)}` : ''
+}
+
 function CartPage() {
   const [lines, setLines] = useState<CustomerCartLine[]>(() => readCustomerCart())
   const [productsById, setProductsById] = useState<Record<string, CatalogProduct | null>>({})
@@ -1033,11 +1146,18 @@ function CartPage() {
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   const [customerAddress, setCustomerAddress] = useState('')
-  const [paymentMethod, setPaymentMethod] = useState<OnlinePaymentMethod>('bank_transfer')
+  const paymentMethod: OnlinePaymentMethod = 'bank_transfer'
+  const [businessProfile, setBusinessProfile] = useState(DEFAULT_PUBLIC_BUSINESS_PROFILE)
   const [notes, setNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [createdOrder, setCreatedOrder] = useState<CreatedOnlineOrder | null>(null)
-  const [submittedItems, setSubmittedItems] = useState<Array<{ productName: string; variantName: string; quantity: number; requestedSize: string }>>([])
+  const [submittedItems, setSubmittedItems] = useState<OrderReceiptItem[]>([])
+
+  useEffect(() => {
+    let active = true
+    fetchPublicBusinessProfile().then((profile) => { if (active) setBusinessProfile(profile) })
+    return () => { active = false }
+  }, [])
   
 
   const productIdsKey = [...new Set(lines.map((line) => line.product_id))].sort().join('|')
@@ -1092,6 +1212,12 @@ function CartPage() {
   const unavailableItems = displayLines.some((line) => !line.product || !line.variant)
   const subtotal = displayLines.reduce((total, line) => total + (line.variant ? Number(line.variant.price) * line.quantity : 0), 0)
   const cartReady = lines.length > 0 && !loadingProducts && !loadError && !stockProblem && !unavailableItems
+  const checkoutWhatsAppMessage = createdOrder
+    ? `Halo Admin Ononan Batik, saya ingin konfirmasi pesanan ${createdOrder.order_number}.\nNama: ${customerName.trim()}\nSubtotal produk: ${formatRupiah(Number(createdOrder.subtotal))}\nMohon bantu konfirmasi ongkos kirim dan total transfer. Saya akan mengirimkan nota pemesanan dari website.`
+    : ''
+  const checkoutWhatsAppUrl = createdOrder
+    ? getWhatsAppOrderUrl(businessProfile.whatsapp_number, checkoutWhatsAppMessage)
+    : ''
 
   function commitCart(next: CustomerCartLine[]) {
     saveCustomerCart(next)
@@ -1157,11 +1283,14 @@ function CartPage() {
         return
       }
 
-      rememberCustomerOrder(result.data.order_number, result.data.customer_access_token, new Date().toISOString())
+      rememberCustomerOrder(result.data.order_number, result.data.customer_access_token, result.data.created_at)
       setSubmittedItems(displayLines.map((line) => ({
         productName: line.product?.name || 'Produk',
         variantName: line.variant?.variant_name || 'Varian',
+        sku: line.variant?.sku ?? null,
         quantity: line.quantity,
+        unitPrice: Number(line.variant?.price) || 0,
+        lineTotal: (Number(line.variant?.price) || 0) * line.quantity,
         requestedSize: line.requested_size,
       })))
       saveCustomerCart([])
@@ -1185,30 +1314,38 @@ function CartPage() {
 
       {createdOrder ? (
         <section className="information-panel order-panel checkout-created" role="status">
-          <span className="panel-kicker">PESANAN BERHASIL DIBUAT</span>
-          <h2>Terima kasih, pesanan Anda tercatat.</h2>
-          <p>Catat nomor pesanan berikut untuk komunikasi dengan admin Ononan Batik.</p>
-          <div className="checkout-notice success">Pesanan belum lunas. Jangan melakukan transfer dahulu karena ongkos kirim dan instruksi pembayaran masih perlu dikonfirmasi admin.</div>
-          <div className="checkout-status-row"><span>Nomor pesanan</span><strong>{createdOrder.order_number}</strong></div>
-          <div className="checkout-status-row"><span>Status pembayaran</span><strong>Menunggu pembayaran</strong></div>
-          <div className="checkout-status-row"><span>Metode pembayaran pilihan</span><strong>{paymentMethod === 'qris' ? 'QRIS' : 'Transfer bank'}</strong></div>
-          <h3 className="cart-submitted-heading">Produk dalam pesanan</h3>
-          <div className="checkout-order-lines">
-            {submittedItems.map((item, index) => (
-              <div className="checkout-order-line" key={`${item.productName}-${item.variantName}-${index}`}>
-                <div><strong>{item.productName}</strong><small>{item.variantName} · {item.quantity} unit · Ukuran: {item.requestedSize}</small></div>
-              </div>
-            ))}
-          </div>
-          <div className="checkout-status-row"><span>Subtotal seluruh produk</span><strong>{formatRupiah(Number(createdOrder.subtotal))}</strong></div>
-          <div className="checkout-status-row"><span>Ongkos kirim</span><strong>Belum dikonfirmasi</strong></div>
-          <div className="checkout-status-row"><span>Reservasi stok sampai</span><strong>{new Date(createdOrder.stock_reserved_until).toLocaleString('id-ID')}</strong></div>
-          <p className="checkout-expiry">Simpan tautan rahasia ini. Tautan digunakan untuk melihat status pesanan dan mengirim bukti pembayaran; jangan membagikannya kepada orang lain.</p>
+          <span className="panel-kicker">PESANAN BERHASIL DICATAT</span>
+          <h2>Nota pemesanan kamu sudah siap.</h2>
+          <p>Pesanan sudah tersimpan di website. Kirim nota melalui WhatsApp untuk menyepakati pembayaran transfer dan ongkos kirim bersama admin.</p>
+          <div className="checkout-notice">Status: menunggu konfirmasi admin. Pembayaran dinyatakan lunas setelah admin memeriksa konfirmasi melalui WhatsApp dan menekan tombol konfirmasi di website.</div>
+          <OnlineOrderReceipt
+            orderNumber={createdOrder.order_number}
+            createdAt={createdOrder.created_at || new Date().toISOString()}
+            customerName={customerName.trim()}
+            customerPhone={customerPhone.trim()}
+            customerAddress={customerAddress.trim()}
+            paymentMethod="bank_transfer"
+            subtotal={createdOrder.subtotal}
+            shippingCost={0}
+            totalAmount={createdOrder.subtotal}
+            shippingConfirmed={false}
+            paymentStatus="unpaid"
+            fulfillmentStatus="awaiting_payment"
+            rejectionReason={null}
+            notes={notes.trim() || null}
+            items={submittedItems}
+          />
+          {checkoutWhatsAppUrl ? (
+            <a className="button button-primary checkout-whatsapp-button" href={checkoutWhatsAppUrl} target="_blank" rel="noreferrer">Konfirmasi via WhatsApp Admin</a>
+          ) : (
+            <p className="checkout-page-error">Nomor WhatsApp admin belum tersedia. Simpan nomor pesanan dan hubungi toko melalui kontak resmi.</p>
+          )}
           <div className="checkout-tracking-actions">
-            <Link className="button button-primary" rel="noreferrer" to={`/pesanan/lacak?nomor=${encodeURIComponent(createdOrder.order_number)}&token=${encodeURIComponent(createdOrder.customer_access_token)}`}>Lacak Pesanan & Kirim Bukti Pembayaran</Link>
+            <Link className="button button-secondary" to={`/pesanan/lacak?nomor=${encodeURIComponent(createdOrder.order_number)}&token=${encodeURIComponent(createdOrder.customer_access_token)}`}>Lihat status pesanan</Link>
             <Link className="button button-secondary" to="/pesanan-saya">Pesanan Saya</Link>
             <Link className="button button-secondary" to="/katalog">Kembali ke katalog</Link>
           </div>
+          <p className="checkout-expiry">Simpan tautan rahasia pelacakan pesanan. Nota bisa dicetak atau disimpan sebagai PDF untuk dikirim ke admin melalui WhatsApp.</p>
         </section>
       ) : lines.length === 0 ? (
         <section className="information-panel order-panel cart-empty-state">
@@ -1255,10 +1392,7 @@ function CartPage() {
             <label className="checkout-field"><span>Nama lengkap *</span><input value={customerName} onChange={(event) => setCustomerName(event.target.value)} minLength={2} maxLength={120} autoComplete="name" required disabled={submitting} placeholder="Nama penerima pesanan" /></label>
             <label className="checkout-field"><span>Nomor WhatsApp *</span><input type="tel" inputMode="tel" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} minLength={8} maxLength={25} pattern="[0-9+() -]{8,25}" autoComplete="tel" required disabled={submitting} placeholder="Contoh: 081234567890" /></label>
             <label className="checkout-field"><span>Alamat lengkap pengiriman *</span><textarea value={customerAddress} onChange={(event) => setCustomerAddress(event.target.value)} minLength={10} maxLength={500} autoComplete="street-address" required disabled={submitting} rows={4} placeholder="Nama jalan, nomor rumah, desa/kelurahan, kecamatan, kota/kabupaten, kode pos" /></label>
-            <div className="checkout-field"><span>Metode pembayaran yang diinginkan *</span><div className="checkout-choice">
-              <label><input type="radio" name="cartPaymentMethod" value="bank_transfer" checked={paymentMethod === 'bank_transfer'} onChange={() => setPaymentMethod('bank_transfer')} disabled={submitting} /><span><strong>Transfer bank</strong><br />Instruksi pembayaran menunggu konfirmasi admin.</span></label>
-              <label><input type="radio" name="cartPaymentMethod" value="qris" checked={paymentMethod === 'qris'} onChange={() => setPaymentMethod('qris')} disabled={submitting} /><span><strong>QRIS</strong><br />QR pembayaran akan diinformasikan setelah dikonfirmasi admin.</span></label>
-            </div></div>
+            <div className="checkout-field"><span>Metode pembayaran</span><div className="checkout-fixed-payment"><strong>Transfer bank</strong><p>Pembayaran dan total akhir akan dikonfirmasi bersama admin melalui WhatsApp setelah pesanan dicatat. Toko tidak menyediakan QRIS.</p></div></div>
             <label className="checkout-field"><span>Catatan tambahan (opsional)</span><textarea value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={700} rows={3} disabled={submitting} placeholder="Catatan tambahan untuk penjual atau kurir" /></label>
             {submitError && <div className="checkout-page-error" role="alert">{submitError}</div>}
           </div>
@@ -1272,8 +1406,8 @@ function CartPage() {
             <div className="checkout-status-row"><span>Total unit</span><strong>{lines.reduce((total, line) => total + line.quantity, 0)}</strong></div>
             <div className="checkout-status-row"><span>Ongkos kirim</span><strong>Belum dihitung</strong></div>
             <div className="checkout-summary-total"><span>Total sementara</span><strong>{formatRupiah(subtotal)}</strong></div>
-            <div className="checkout-notice">Total sementara mencakup harga produk. Admin akan mengonfirmasi ongkos kirim dan instruksi pembayaran. Pesanan belum lunas sampai pembayaran diverifikasi.</div>
-            <button className="button button-primary checkout-submit" type="submit" disabled={submitting || !cartReady}>{submitting ? 'Membuat pesanan...' : 'Pesan & Checkout'}</button>
+            <div className="checkout-notice">Total sementara mencakup subtotal produk saja. Ongkos kirim disepakati melalui WhatsApp dan dimasukkan admin saat konfirmasi akhir di website.</div>
+            <button className="button button-primary checkout-submit" type="submit" disabled={submitting || !cartReady}>{submitting ? 'Membuat pesanan...' : 'Buat Pesanan & Nota'}</button>
             <Link className="button button-secondary checkout-submit" to="/katalog">Kembali ke katalog</Link>
           </aside>
         </form>
@@ -1285,10 +1419,10 @@ function CartPage() {
 
 function paymentStatusLabel(status: string) {
   const labels: Record<string, string> = {
-    unpaid: 'Menunggu pembayaran',
-    proof_submitted: 'Menunggu verifikasi admin',
-    paid: 'Lunas / terverifikasi',
-    rejected: 'Bukti pembayaran ditolak',
+    unpaid: 'Menunggu konfirmasi admin',
+    proof_submitted: 'Menunggu konfirmasi admin',
+    paid: 'Lunas · dikonfirmasi admin',
+    rejected: 'Ditolak',
     refunded: 'Dana dikembalikan',
   }
   return labels[status] ?? status
@@ -1296,19 +1430,15 @@ function paymentStatusLabel(status: string) {
 
 function fulfillmentStatusLabel(status: string) {
   const labels: Record<string, string> = {
-    awaiting_payment: 'Menunggu pembayaran',
+    awaiting_payment: 'Menunggu konfirmasi admin',
     processing: 'Sedang diproses',
-    packed: 'Sudah dikemas',
-    shipped: 'Sedang dikirim',
+    packed: 'Dikemas',
+    shipped: 'Barang sedang diantar',
     ready_for_pickup: 'Siap diambil',
     completed: 'Selesai',
-    cancelled: 'Dibatalkan / reservasi berakhir',
+    cancelled: 'Dibatalkan',
   }
   return labels[status] ?? status
-}
-
-function onlinePaymentMethodLabel(method: string) {
-  return method === 'qris' ? 'QRIS' : method === 'bank_transfer' ? 'Transfer bank' : method
 }
 
 function OrderTrackingPage() {
@@ -1316,32 +1446,34 @@ function OrderTrackingPage() {
   const orderNumber = searchParams.get('nomor') ?? ''
   const accessToken = searchParams.get('token') ?? ''
   const [order, setOrder] = useState<OnlineOrderStatus | null>(null)
+  const [businessProfile, setBusinessProfile] = useState(DEFAULT_PUBLIC_BUSINESS_PROFILE)
   const [loading, setLoading] = useState(true)
   const [refreshKey, setRefreshKey] = useState(0)
   const [error, setError] = useState('')
-  const [proofFile, setProofFile] = useState<File | null>(null)
-  const [transactionReference, setTransactionReference] = useState('')
-  const [submittingProof, setSubmittingProof] = useState(false)
   const [message, setMessage] = useState('')
+  const [cancelling, setCancelling] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    fetchPublicBusinessProfile().then((profile) => { if (active) setBusinessProfile(profile) })
+    return () => { active = false }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
     async function loadOrder() {
       setLoading(true)
       setError('')
-      setMessage('')
       if (!orderNumber || !accessToken) {
         setOrder(null)
-        setError('Tautan pelacakan tidak lengkap. Gunakan tombol “Lacak Pesanan” dari halaman pesanan berhasil dibuat. Nomor pesanan saja tidak cukup untuk membuka data pesanan.')
+        setError('Tautan pelacakan tidak lengkap. Gunakan tautan rahasia dari halaman pesanan berhasil dibuat.')
         setLoading(false)
         return
       }
       const result = await fetchOnlineOrderStatus(orderNumber, accessToken)
       if (cancelled) return
       setOrder(result.data)
-      if (result.data) {
-        rememberCustomerOrder(orderNumber, accessToken, result.data.created_at)
-      }
+      if (result.data) rememberCustomerOrder(orderNumber, accessToken, result.data.created_at)
       setError(result.error ?? '')
       setLoading(false)
     }
@@ -1354,200 +1486,94 @@ function OrderTrackingPage() {
     return () => { cancelled = true }
   }, [orderNumber, accessToken, refreshKey])
 
-  const reservationExpired = Boolean(
-    order?.stock_reserved_until && new Date(order.stock_reserved_until).getTime() <= Date.now(),
-  )
-  const canUploadProof = Boolean(
-    order && order.shipping_confirmed_at && !order.stock_released_at && !reservationExpired &&
-    ['unpaid', 'rejected'].includes(order.payment_status) &&
-    order.fulfillment_status === 'awaiting_payment',
-  )
+  const canCancel = Boolean(order && order.fulfillment_status === 'awaiting_payment' && order.payment_status !== 'paid' && !order.stock_released_at && !order.rejection_reason)
+  const isRejected = Boolean(order?.fulfillment_status === 'cancelled' && order.rejection_reason)
+  const isCancelled = Boolean(order?.fulfillment_status === 'cancelled' && !order.rejection_reason)
+  const isConfirmed = Boolean(order?.payment_status === 'paid' && order.fulfillment_status !== 'cancelled')
 
-  async function handleSubmitProof(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function handleCancelOrder() {
+    if (!order) return
+    if (!window.confirm(`Batalkan pesanan ${order.order_number}? Tindakan ini tidak dapat dibatalkan dan stok yang masih direservasi akan dikembalikan.`)) return
+    setCancelling(true)
     setError('')
     setMessage('')
-    if (!order || !proofFile) {
-      setError('Pilih file bukti pembayaran terlebih dahulu.')
-      return
-    }
-    setSubmittingProof(true)
     try {
-      const result = await submitOnlinePaymentProof({
-        orderNumber,
-        accessToken,
-        file: proofFile,
-        transactionReference: transactionReference.trim() || null,
-      })
-      if (result.error) {
-        setError(result.error)
-        return
-      }
-      setProofFile(null)
-      setTransactionReference('')
-      setMessage('Bukti pembayaran berhasil dikirim. Pesanan belum lunas sampai admin memverifikasinya.')
+      const result = await cancelOnlineOrder({ orderNumber: order.order_number, accessToken })
+      if (result.error) throw new Error(result.error)
+      setMessage('Pesanan berhasil dibatalkan. Riwayat tetap tersimpan dan stok reservasi telah dikembalikan jika masih tersedia.')
       setRefreshKey((key) => key + 1)
     } catch (err) {
-      console.error('Gagal mengirim bukti pembayaran:', err)
-      setError('Bukti belum berhasil dikirim. Periksa koneksi dan coba kembali.')
+      console.error('Pembatalan pesanan gagal:', err)
+      setError(err instanceof Error ? `Pesanan belum berhasil dibatalkan: ${err.message}` : 'Pesanan belum berhasil dibatalkan. Muat ulang dan coba lagi.')
     } finally {
-      setSubmittingProof(false)
+      setCancelling(false)
     }
   }
+
+  const whatsappMessage = order
+    ? `Halo Admin Ononan Batik, saya ingin menindaklanjuti pesanan ${order.order_number}.\nNama: ${order.customer_name}\nSubtotal produk: ${formatRupiah(Number(order.subtotal))}\nMohon konfirmasi ongkos kirim dan total transfer.`
+    : ''
+  const whatsappUrl = order ? getWhatsAppOrderUrl(businessProfile.whatsapp_number, whatsappMessage) : ''
+  const receiptItems: OrderReceiptItem[] = order ? order.items.map((item) => ({
+    productName: item.product_name,
+    variantName: item.variant_name,
+    sku: item.sku,
+    quantity: item.quantity,
+    unitPrice: item.unit_price,
+    lineTotal: item.line_total,
+  })) : []
 
   return (
     <PageLayout>
       <section className="page-intro">
         <p className="eyebrow">STATUS PESANAN</p>
-        <h1>Lacak pesanan Anda.</h1>
-        <p>Gunakan tautan rahasia dari halaman pesanan berhasil dibuat untuk melihat status dan mengirim bukti pembayaran.</p>
+        <h1>Cek pesanan Anda.</h1>
+        <p>Lihat nota dan status pemesanan. Pembayaran serta ongkos kirim dikonfirmasi melalui WhatsApp, lalu dicatat oleh admin di website.</p>
       </section>
 
       {loading ? (
         <section className="information-panel order-panel"><p>Memuat status pesanan...</p></section>
       ) : error && !order ? (
-        <section className="information-panel order-panel" role="alert">
-          <h2>Pesanan belum dapat ditampilkan.</h2>
-          <p>{error}</p>
-          <Link className="button button-primary" to="/katalog">Kembali ke katalog</Link>
-        </section>
+        <section className="information-panel order-panel" role="alert"><h2>Pesanan belum dapat ditampilkan.</h2><p>{error}</p><Link className="button button-primary" to="/katalog">Kembali ke katalog</Link></section>
       ) : order ? (
         <section className="information-panel order-panel checkout-created">
-          <div className="checkout-tracking-heading">
-            <span className="panel-kicker">NOMOR PESANAN</span>
-            <strong className="checkout-order-number">{order.order_number}</strong>
-          </div>
-          <div className={`checkout-notice ${order.payment_status === 'paid' ? 'success' : ''}`}>
-            <strong>{paymentStatusLabel(order.payment_status)}</strong>
-            <p>Status proses pesanan: {fulfillmentStatusLabel(order.fulfillment_status)}.</p>
+          <div className="checkout-tracking-heading"><span className="panel-kicker">NOMOR PESANAN</span><strong className="checkout-order-number">{order.order_number}</strong></div>
+          <div className={`checkout-notice ${isConfirmed ? 'success' : isRejected || isCancelled ? 'order-status-error' : ''}`}>
+            <strong>{isRejected ? '✕ Pesanan ditolak' : isCancelled ? 'Pesanan dibatalkan' : isConfirmed ? '✓ Pemesanan berhasil · Barang sedang diantar' : 'Pemesanan berhasil dicatat · Menunggu konfirmasi admin'}</strong>
+            <p>{isRejected ? 'Admin menolak pesanan ini. Lihat alasan penolakan pada nota.' : isCancelled ? 'Pesanan ini tidak lagi diproses.' : isConfirmed ? 'Pembayaran telah dikonfirmasi oleh admin melalui WhatsApp. Barang sedang diantar.' : 'Pesanan sudah berhasil dicatat. Lanjutkan konfirmasi melalui WhatsApp dan tunggu admin menetapkan ongkir serta total akhir.'}</p>
           </div>
           {message && <div className="checkout-notice success" role="status">{message}</div>}
           {error && <div className="checkout-page-error" role="alert">{error}</div>}
-          <div className="checkout-status-row"><span>Dibuat pada</span><strong>{new Date(order.created_at).toLocaleString('id-ID')}</strong></div>
-          <div className="checkout-status-row"><span>Metode pembayaran</span><strong>{onlinePaymentMethodLabel(order.payment_method)}</strong></div>
-          <div className="checkout-status-row"><span>Subtotal produk</span><strong>{formatRupiah(Number(order.subtotal))}</strong></div>
-          <div className="checkout-status-row"><span>Ongkos kirim</span><strong>{order.shipping_confirmed_at ? formatRupiah(Number(order.shipping_cost)) : 'Belum dikonfirmasi admin'}</strong></div>
-          <div className="checkout-status-row"><span>Total pesanan</span><strong>{order.shipping_confirmed_at ? formatRupiah(Number(order.total_amount)) : 'Belum final'}</strong></div>
 
-          <div className="checkout-order-lines">
-            {order.items.map((item, index) => (
-              <div className="checkout-order-line" key={`${order.order_number}-${index}`}>
-                <div><strong>{item.product_name}</strong><small>{item.variant_name || 'Default'}{item.sku ? ` · ${item.sku}` : ''} · {item.quantity} unit</small></div>
-                <strong>{formatRupiah(Number(item.line_total))}</strong>
-              </div>
-            ))}
-          </div>
+          <OnlineOrderReceipt
+            orderNumber={order.order_number}
+            createdAt={order.created_at}
+            customerName={order.customer_name}
+            customerPhone={order.customer_phone}
+            customerAddress={order.customer_address}
+            paymentMethod={order.payment_method}
+            subtotal={order.subtotal}
+            shippingCost={order.shipping_cost}
+            totalAmount={order.total_amount}
+            shippingConfirmed={Boolean(order.shipping_confirmed_at)}
+            paymentStatus={order.payment_status}
+            fulfillmentStatus={order.fulfillment_status}
+            rejectionReason={order.rejection_reason}
+            notes={order.notes}
+            items={receiptItems}
+          />
 
-          {order.shipping_confirmed_at && order.payment_instructions ? (
-            <div className="checkout-payment-instructions">
-              <h2>Instruksi pembayaran dari admin</h2>
-              <p>{order.payment_instructions}</p>
-              <small>Periksa kembali nomor rekening/QRIS dan total. Status Lunas hanya muncul setelah admin memverifikasi pembayaran.</small>
-            </div>
-          ) : (
-            <div className="checkout-notice">
-              Admin belum mengonfirmasi ongkos kirim dan instruksi pembayaran. Jangan transfer atau mengirim bukti dahulu.
-            </div>
+          {!isConfirmed && !isRejected && !isCancelled && whatsappUrl && (
+            <a className="button button-primary checkout-whatsapp-button" href={whatsappUrl} target="_blank" rel="noreferrer">Konfirmasi via WhatsApp Admin</a>
           )}
-
-          {order.payment_status === 'proof_submitted' ? (
-            <div className="checkout-notice">Bukti pembayaran sudah diterima sistem dan sedang menunggu pemeriksaan admin.</div>
-          ) : order.payment_status === 'paid' ? (
-            <>
-              <div className="checkout-notice success">Pembayaran sudah diverifikasi oleh admin. Nota pembayaran online tersedia di bawah ini.</div>
-              {order.shipping_confirmed_at ? (
-                <section className="online-receipt-print-area" aria-label="Nota pembayaran Ononan Batik">
-                  <div className="online-receipt-header">
-                    <div>
-                      <p className="online-receipt-brand">ONONAN BATIK</p>
-                      <h2>Nota Pembayaran</h2>
-                      <p className="online-receipt-subtitle">Pesanan online · Pembayaran terverifikasi</p>
-                    </div>
-                    <div className="online-receipt-order-meta">
-                      <span>Nomor pesanan</span>
-                      <strong>{order.order_number}</strong>
-                      <span>{new Date(order.created_at).toLocaleString('id-ID')}</span>
-                    </div>
-                  </div>
-
-                  <div className="online-receipt-paid-status">LUNAS · TERVERIFIKASI ADMIN</div>
-
-                  <div className="online-receipt-table-wrap">
-                    <table className="online-receipt-table">
-                      <thead>
-                        <tr>
-                          <th>Produk</th>
-                          <th>Harga</th>
-                          <th>Jumlah</th>
-                          <th>Subtotal</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {order.items.map((item, index) => (
-                          <tr key={`receipt-${order.order_number}-${index}`}>
-                            <td>
-                              <strong>{item.product_name}</strong>
-                              <small>{item.variant_name || 'Default'}{item.sku ? ` · ${item.sku}` : ''}</small>
-                            </td>
-                            <td>{formatRupiah(Number(item.unit_price))}</td>
-                            <td>{item.quantity}</td>
-                            <td>{formatRupiah(Number(item.line_total))}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  <div className="online-receipt-total-list">
-                    <div><span>Subtotal produk</span><strong>{formatRupiah(Number(order.subtotal))}</strong></div>
-                    <div><span>Ongkos kirim</span><strong>{formatRupiah(Number(order.shipping_cost))}</strong></div>
-                    <div className="online-receipt-grand-total"><span>Total dibayar</span><strong>{formatRupiah(Number(order.total_amount))}</strong></div>
-                  </div>
-
-                  <div className="online-receipt-payment-meta">
-                    <div><span>Metode pembayaran</span><strong>{onlinePaymentMethodLabel(order.payment_method)}</strong></div>
-                    <div><span>Status</span><strong>Lunas / terverifikasi admin</strong></div>
-                  </div>
-
-                  <p className="online-receipt-thanks">Terima kasih telah berbelanja di Ononan Batik.</p>
-                  <p className="online-receipt-footnote">Simpan nota ini sebagai bukti transaksi. Untuk pertanyaan mengenai pesanan, sampaikan nomor pesanan kepada admin Ononan Batik.</p>
-
-                  <div className="online-receipt-screen-actions">
-                    <button className="button button-primary" type="button" onClick={() => window.print()}>
-                      Cetak Nota / Simpan PDF
-                    </button>
-                    <span>Di jendela cetak, pilih “Save as PDF” untuk menyimpan berkas.</span>
-                  </div>
-                </section>
-              ) : (
-                <div className="checkout-notice">Pembayaran tercatat lunas, tetapi konfirmasi ongkos kirim tidak ditemukan. Hubungi admin sebelum mencetak nota.</div>
-              )}
-            </>
-          ) : reservationExpired || order.stock_released_at || order.fulfillment_status === 'cancelled' ? (
-            <div className="checkout-page-error">Masa reservasi stok sudah berakhir atau pesanan dibatalkan. Hubungi admin untuk mengecek ketersediaan sebelum melakukan pembayaran.</div>
-          ) : canUploadProof ? (
-            <form className="checkout-proof-form" onSubmit={handleSubmitProof}>
-              <h2>{order.payment_status === 'rejected' ? 'Kirim ulang bukti pembayaran' : 'Kirim bukti pembayaran'}</h2>
-              <p>Unggah bukti yang sesuai dengan pembayaran untuk total {formatRupiah(Number(order.total_amount))}. Admin akan memeriksa sebelum pesanan dianggap lunas.</p>
-              <label className="checkout-field">
-                <span>File bukti (JPG, PNG, WebP, atau PDF; maksimal 5 MB) *</span>
-                <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required disabled={submittingProof} onChange={(event) => setProofFile(event.target.files?.[0] ?? null)} />
-              </label>
-              <label className="checkout-field">
-                <span>Nomor referensi transfer (opsional)</span>
-                <input value={transactionReference} maxLength={120} disabled={submittingProof} onChange={(event) => setTransactionReference(event.target.value)} placeholder="Nomor referensi dari aplikasi bank" />
-              </label>
-              <button className="button button-primary checkout-submit" type="submit" disabled={submittingProof || !proofFile}>
-                {submittingProof ? 'Mengirim bukti...' : 'Kirim Bukti Pembayaran'}
-              </button>
-            </form>
-          ) : null}
-
+          {canCancel && <button className="button button-secondary checkout-cancel-order" type="button" disabled={cancelling} onClick={() => void handleCancelOrder()}>{cancelling ? 'Membatalkan...' : 'Batalkan Pesanan'}</button>}
+          {order.rejection_reason && <div className="order-receipt-rejection"><strong>Alasan penolakan dari admin</strong><p>{order.rejection_reason}</p></div>}
           <div className="checkout-tracking-actions">
             <button className="button button-secondary" type="button" onClick={() => setRefreshKey((key) => key + 1)} disabled={loading}>Muat ulang status</button>
-            <Link className="button button-primary" to="/katalog">Kembali ke katalog</Link>
+            <Link className="button button-primary" to="/pesanan-saya">Pesanan Saya</Link>
+            <Link className="button button-secondary" to="/katalog">Kembali ke katalog</Link>
           </div>
-          <p className="checkout-expiry">Tautan pelacakan ini bersifat rahasia karena berisi token akses pesanan. Jangan bagikan di media sosial atau grup umum.</p>
+          <p className="checkout-expiry">Tautan ini bersifat rahasia karena memberi akses ke data pesanan. Jangan bagikan ke grup umum; gunakan untuk mengunduh nota atau membatalkan pesanan yang masih menunggu konfirmasi.</p>
         </section>
       ) : null}
     </PageLayout>
@@ -1626,7 +1652,7 @@ function CustomerOrderHistoryPage() {
         </div>
 
         <div className="checkout-notice">
-          Daftar ini hanya tersimpan pada browser/perangkat ini. Jangan gunakan perangkat umum, karena tautan tersimpan memberi akses ke status dan pengiriman bukti pembayaran untuk pesanan tersebut. Untuk riwayat lintas perangkat, sistem akun pelanggan perlu ditambahkan.
+          Daftar ini hanya tersimpan pada browser/perangkat ini. Jangan gunakan perangkat umum, karena tautan tersimpan memberi akses ke status dan nota pesanan tersebut. Untuk riwayat lintas perangkat, sistem akun pelanggan perlu ditambahkan.
         </div>
 
         {savedOrders.length === 0 ? (
@@ -1649,8 +1675,8 @@ function CustomerOrderHistoryPage() {
                       <h3>{saved.order_number}</h3>
                       <p>Dibuat {new Date(saved.created_at).toLocaleString('id-ID')}</p>
                     </div>
-                    <span className={`customer-history-status ${order?.payment_status === 'paid' ? 'paid' : ''}`}>
-                      {order ? paymentStatusLabel(order.payment_status) : status?.error ? 'Status belum dimuat' : loading ? 'Memuat status...' : 'Status tidak tersedia'}
+                    <span className={`customer-history-status ${order?.payment_status === 'paid' ? 'paid' : order?.rejection_reason || order?.fulfillment_status === 'cancelled' ? 'rejected' : ''}`}>
+                      {order?.rejection_reason ? 'Pesanan ditolak' : order?.fulfillment_status === 'cancelled' ? 'Dibatalkan' : order ? paymentStatusLabel(order.payment_status) : status?.error ? 'Status belum dimuat' : loading ? 'Memuat status...' : 'Status tidak tersedia'}
                     </span>
                   </div>
 
@@ -1665,7 +1691,7 @@ function CustomerOrderHistoryPage() {
                   )}
 
                   <div className="customer-history-actions">
-                    <Link className="button button-primary" to={trackUrl}>Lihat status / bukti pembayaran</Link>
+                    <Link className="button button-primary" to={trackUrl}>Lihat nota & status</Link>
                     <button className="button button-secondary" type="button" onClick={() => removeFromList(saved.order_number)}>Hapus dari daftar ini</button>
                   </div>
                 </article>
