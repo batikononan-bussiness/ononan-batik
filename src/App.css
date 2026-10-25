@@ -844,13 +844,34 @@
   object-fit: contain;
 }
 
-/* Background foto hanya untuk area hero */
+/* Background homepage berganti otomatis dengan efek crossfade. */
 .home-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
   width: 100%;
   box-sizing: border-box;
+  background-color: var(--brown-950);
+  background-image: none;
+}
+
+.home-hero-background {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  transition: opacity 1.5s ease-in-out;
+  will-change: opacity;
+}
+
+.home-hero-background--first {
   background-image:
     linear-gradient(
       90deg,
@@ -858,16 +879,33 @@
       rgba(37, 24, 17, 0.42)
     ),
     url("/images/ononan-hero.jpg");
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
 }
 
-/* Tulisan berada di atas foto */
+.home-hero-background--second {
+  background-image:
+    linear-gradient(
+      90deg,
+      rgba(37, 24, 17, 0.82),
+      rgba(37, 24, 17, 0.42)
+    ),
+    url("/images/ononan-hero-2.jpg");
+}
+
+.home-hero-background.is-active {
+  opacity: 1;
+}
+
+/* Tulisan berada di atas foto dan tidak ikut beranimasi. */
 .hero-copy {
   position: relative;
   z-index: 1;
   max-width: 680px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-hero-background {
+    transition: none;
+  }
 }
 
 /* Hilangkan kotak placeholder lama */
@@ -1283,5 +1321,183 @@
 @media (prefers-reduced-motion: reduce) {
   .explore-grid .explore-card {
     transition: none;
+  }
+}
+
+
+/* Lokasi Google Maps: layout editorial transparan agar foto profil tetap terlihat. */
+.profile-location-section {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: clamp(22px, 4vw, 48px);
+  padding: clamp(8px, 1.4vw, 18px) 0;
+  border: 0;
+  background: transparent;
+  color: #fffaf4;
+}
+
+.profile-location-copy {
+  min-width: 0;
+}
+
+.profile-location-copy .panel-kicker {
+  display: inline-block;
+  color: #e7c29e;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-shadow: 0 1px 5px rgba(20, 12, 8, 0.78);
+}
+
+.profile-location-copy h2 {
+  max-width: 460px;
+  margin: 13px 0 12px;
+  color: #fffaf4;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(25px, 3vw, 36px);
+  font-weight: 400;
+  line-height: 1.25;
+  text-shadow: 0 2px 12px rgba(20, 12, 8, 0.72);
+}
+
+.profile-location-copy p {
+  margin: 0;
+  color: rgba(255, 248, 239, 0.94);
+  font-size: 13px;
+  line-height: 1.85;
+  text-shadow: 0 1px 6px rgba(20, 12, 8, 0.82);
+}
+
+.profile-location-copy .profile-location-address {
+  margin-top: 13px;
+  color: #fffaf4;
+  font-weight: 600;
+}
+
+/* Tidak ada kartu putih mengelilingi peta; hanya peta yang tetap terlihat. */
+.profile-map-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.profile-map-frame {
+  position: relative;
+  min-height: 220px;
+  height: clamp(220px, 25vw, 300px);
+  overflow: hidden;
+  background: rgba(37, 24, 17, 0.24);
+  box-shadow: 0 8px 28px rgba(20, 12, 8, 0.2);
+}
+
+.profile-map-frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 220px;
+  border: 0;
+  pointer-events: none;
+}
+
+.profile-map-open-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 16px;
+  background: linear-gradient(180deg, transparent 45%, rgba(37, 24, 17, 0.56) 100%);
+  color: #fffaf4 !important;
+  text-decoration: none !important;
+}
+
+.profile-map-open-overlay > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 13px;
+  border: 1px solid rgba(255, 250, 244, 0.34);
+  background: rgba(37, 24, 17, 0.76);
+  font-size: 11px;
+  font-weight: 700;
+  backdrop-filter: blur(3px);
+}
+
+.profile-map-open-overlay:hover > span {
+  background: rgba(138, 96, 60, 0.94);
+}
+
+.profile-map-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0 0;
+  color: #fffaf4 !important;
+  text-decoration: none !important;
+}
+
+.profile-map-footer-icon {
+  display: flex;
+  flex: 0 0 40px;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  color: #e7c29e;
+  filter: drop-shadow(0 1px 4px rgba(20, 12, 8, 0.75));
+}
+
+.profile-map-footer-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.profile-map-footer-copy strong {
+  color: #fffaf4;
+  font-size: 13px;
+  text-shadow: 0 1px 5px rgba(20, 12, 8, 0.8);
+}
+
+.profile-map-footer-copy small {
+  overflow: hidden;
+  color: rgba(255, 248, 239, 0.9);
+  font-size: 11px;
+  line-height: 1.6;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 5px rgba(20, 12, 8, 0.8);
+}
+
+.profile-map-footer-arrow {
+  color: #e7c29e;
+  font-size: 20px;
+  text-shadow: 0 1px 5px rgba(20, 12, 8, 0.8);
+  transition: transform 180ms ease;
+}
+
+.profile-map-footer:hover .profile-map-footer-arrow {
+  transform: translate(2px, -2px);
+}
+
+@media (max-width: 760px) {
+  .profile-location-section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 0;
+  }
+
+  .profile-map-frame,
+  .profile-map-frame iframe {
+    height: 230px;
+    min-height: 230px;
   }
 }

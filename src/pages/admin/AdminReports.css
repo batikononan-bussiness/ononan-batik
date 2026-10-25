@@ -415,3 +415,112 @@
   color: #342319;
   font-size: 12px;
 }
+
+
+/* Notifikasi rating dan ulasan terbaru pelanggan pada halaman Laporan. */
+.admin-customer-reviews-heading {
+  align-items: center;
+}
+
+.admin-customer-reviews-heading .admin-outline-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.admin-customer-reviews-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 11px 13px;
+  border: 1px solid #e5d9cc;
+  background: #fbf5ed;
+  color: #60432f;
+  font-size: 12px;
+}
+
+.admin-customer-reviews-summary strong { color: #342319; }
+
+.admin-customer-reviews-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+}
+
+.admin-customer-review-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #e5d9cc;
+  background: #fffdf9;
+}
+
+.admin-customer-review-topline {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.admin-customer-review-topline > div { min-width: 0; }
+.admin-customer-review-topline strong {
+  display: block;
+  color: #342319;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.admin-customer-review-order {
+  display: block;
+  margin-top: 4px;
+  color: #8b796a;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.admin-customer-review-topline time {
+  flex: 0 0 auto;
+  color: #8b796a;
+  font-size: 10px;
+  text-align: right;
+}
+
+.admin-customer-review-rating {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin: 12px 0 8px;
+}
+
+.admin-customer-review-rating span {
+  color: #d0c2b1;
+  font-size: 18px;
+}
+
+.admin-customer-review-rating span.active { color: #b7791f; }
+.admin-customer-review-rating strong {
+  margin-left: 6px;
+  color: #60432f;
+  font-size: 11px;
+}
+
+.admin-customer-review-text {
+  margin: 0;
+  color: #604f41;
+  font-size: 12px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 760px) {
+  .admin-customer-reviews-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .admin-customer-review-topline {
+    flex-direction: column;
+  }
+  .admin-customer-review-topline time { text-align: left; }
+}

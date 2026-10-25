@@ -2,6 +2,7 @@ import { supabase } from './supabaseClient'
 
 export type PublicBusinessProfile = {
   address: string
+  google_maps_url: string
   operating_hours: string
   instagram_handle: string
   instagram_url: string
@@ -13,6 +14,7 @@ export type PublicBusinessProfile = {
 
 export const DEFAULT_PUBLIC_BUSINESS_PROFILE: PublicBusinessProfile = {
   address: 'Jalan Semboja No 58 RT04/RW03 Kelurahan Pakembaran, Kec. Slawi, Kab. Tegal, Jawa Tengah',
+  google_maps_url: '',
   operating_hours: 'Senin–Sabtu, 08.00–17.00 WIB',
   instagram_handle: '@ononan_batik.id',
   instagram_url: 'https://www.instagram.com/ononan_batik.id/',

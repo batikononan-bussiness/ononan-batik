@@ -171,6 +171,7 @@ export default function AdminSettingsPage() {
 
     const values: PublicBusinessProfile = {
       address: profile.address.trim(),
+      google_maps_url: profile.google_maps_url.trim(),
       operating_hours: profile.operating_hours.trim(),
       instagram_handle: profile.instagram_handle.trim(),
       instagram_url: profile.instagram_url.trim(),
@@ -190,8 +191,27 @@ export default function AdminSettingsPage() {
       }
     })
 
+    const validGoogleMapsUrl = (() => {
+      if (!values.google_maps_url) return true
+      try {
+        const parsed = new URL(values.google_maps_url)
+        const host = parsed.hostname.toLowerCase()
+        const isGoogleMapsHost = host === 'maps.app.goo.gl'
+          || host === 'goo.gl'
+          || /^([a-z0-9-]+\.)*google\.(com|co\.[a-z]{2}|[a-z]{2,3})$/.test(host)
+        return parsed.protocol === 'https:' && isGoogleMapsHost
+      } catch {
+        return false
+      }
+    })()
+
     if (!validPublicUrls) {
       setFeedback({ kind: 'error', text: 'Tautan media sosial harus berupa alamat URL lengkap yang dimulai dengan https:// atau http://.' })
+      setSavingSettings(false)
+      return
+    }
+    if (!validGoogleMapsUrl) {
+      setFeedback({ kind: 'error', text: 'Tautan lokasi harus berupa tautan Google Maps yang diawali https://, misalnya https://maps.app.goo.gl/… atau https://www.google.com/maps/… .' })
       setSavingSettings(false)
       return
     }
@@ -207,7 +227,7 @@ export default function AdminSettingsPage() {
 
       if (error) throw new Error(error.message)
       setProfile(values)
-      setFeedback({ kind: 'success', text: 'Pengaturan toko berhasil disimpan. Muat ulang halaman pelanggan agar alamat, jam, dan kontak terbaru tampil.' })
+      setFeedback({ kind: 'success', text: 'Pengaturan toko berhasil disimpan. Muat ulang halaman pelanggan agar alamat, tautan Google Maps, jam, dan kontak terbaru tampil.' })
     } catch (error) {
       console.error('Pengaturan toko gagal disimpan:', error)
       setFeedback({ kind: 'error', text: error instanceof Error ? `Pengaturan gagal disimpan: ${error.message}` : 'Pengaturan gagal disimpan.' })
@@ -392,6 +412,10 @@ const exportedAt =
                   <div className="admin-settings-form-grid">
                     <label className="admin-settings-field full-width">Alamat toko
                       <textarea value={profile.address} onChange={(event) => updateProfile('address', event.target.value)} maxLength={500} required />
+                    </label>
+                    <label className="admin-settings-field full-width">Tautan Google Maps / share lokasi
+                      <input type="url" value={profile.google_maps_url} onChange={(event) => updateProfile('google_maps_url', event.target.value)} placeholder="https://maps.app.goo.gl/..." />
+                      <small className="admin-settings-field-help">Buka Google Maps, pilih Bagikan, lalu salin tautan lokasi Ononan Batik ke sini. Tautan ini akan dipakai pada kartu peta di halaman Profil pelanggan.</small>
                     </label>
                     <label className="admin-settings-field full-width">Hari dan jam operasional
                       <input value={profile.operating_hours} onChange={(event) => updateProfile('operating_hours', event.target.value)} maxLength={160} required />

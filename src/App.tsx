@@ -19,8 +19,9 @@ import {
 import './App.css'
 import './Checkout.css'
 import './OrderEmptyBackground.css'
+import './CustomerReviews.css'
 import { createOnlineOrder, type CreatedOnlineOrder, type OnlinePaymentMethod } from './lib/checkout'
-import { cancelOnlineOrder, fetchOnlineOrderStatus, type OnlineOrderStatus } from './lib/orderTracking'
+import { cancelOnlineOrder, fetchOnlineOrderStatus, fetchCustomerOrderReview, submitCustomerOrderReview, type CustomerOrderReviewStatus, type OnlineOrderStatus } from './lib/orderTracking'
 import { DEFAULT_PUBLIC_BUSINESS_PROFILE, fetchPublicBusinessProfile } from './lib/storeSettings'
 
 
@@ -240,6 +241,52 @@ function safePublicUrl(value: string) {
   }
 }
 
+function safeGoogleMapsUrl(value: string) {
+  if (!value.trim()) return ''
+  try {
+    const url = new URL(value.trim())
+    const host = url.hostname.toLowerCase()
+    const isGoogleMapsHost = host === 'maps.app.goo.gl'
+      || host === 'goo.gl'
+      || /^([a-z0-9-]+\.)*google\.(com|co\.[a-z]{2}|[a-z]{2,3})$/.test(host)
+    return url.protocol === 'https:' && isGoogleMapsHost ? url.toString() : ''
+  } catch {
+    return ''
+  }
+}
+
+function buildGoogleMapsEmbedUrl(shareUrl: string, fallbackAddress: string) {
+  const safeShareUrl = safeGoogleMapsUrl(shareUrl)
+  if (!safeShareUrl) return ''
+
+  try {
+    const parsed = new URL(safeShareUrl)
+    if (parsed.pathname.includes('/maps/embed')) return parsed.toString()
+
+    // Full Google Maps links often contain coordinates; use them for an accurate preview.
+    const coordinates = parsed.href.match(/(?:@|!3d)(-?\d+(?:\.\d+)?)(?:,|!4d)(-?\d+(?:\.\d+)?)/)
+    if (coordinates) {
+      const query = `${coordinates[1]},${coordinates[2]}`
+      return `https://maps.google.com/maps?q=${encodeURIComponent(query)}&z=16&output=embed`
+    }
+
+    for (const key of ['q', 'query', 'destination', 'll', 'center']) {
+      const value = parsed.searchParams.get(key)
+      if (value && value.trim()) {
+        return `https://maps.google.com/maps?q=${encodeURIComponent(value.trim())}&z=16&output=embed`
+      }
+    }
+
+    const place = parsed.pathname.match(/\/maps\/place\/([^/]+)/)
+    const placeText = place?.[1]?.replace(/\+/g, ' ')
+    const query = placeText || fallbackAddress || 'Slawi, Kabupaten Tegal, Jawa Tengah'
+    return `https://maps.google.com/maps?q=${encodeURIComponent(decodeURIComponent(query))}&z=16&output=embed`
+  } catch {
+    const query = fallbackAddress || 'Slawi, Kabupaten Tegal, Jawa Tengah'
+    return `https://maps.google.com/maps?q=${encodeURIComponent(query)}&z=16&output=embed`
+  }
+}
+
 function SiteFooter() {
   const [businessProfile, setBusinessProfile] = useState(DEFAULT_PUBLIC_BUSINESS_PROFILE)
 
@@ -278,11 +325,33 @@ function SiteFooter() {
 }
 
 function HomePage() {
+  const [activeHeroBackground, setActiveHeroBackground] = useState(0)
+
+  useEffect(() => {
+    // Honor the visitor's reduced-motion preference.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    const intervalId = window.setInterval(() => {
+      setActiveHeroBackground((current) => (current === 0 ? 1 : 0))
+    }, 3000)
+
+    return () => window.clearInterval(intervalId)
+  }, [])
+
   return (
     <div className="home-screen">
       <SiteHeader />
 
       <main className="home-hero">
+        <div
+          className={`home-hero-background home-hero-background--first${activeHeroBackground === 0 ? ' is-active' : ''}`}
+          aria-hidden="true"
+        />
+        <div
+          className={`home-hero-background home-hero-background--second${activeHeroBackground === 1 ? ' is-active' : ''}`}
+          aria-hidden="true"
+        />
+
         <section className="hero-copy">
           <p className="eyebrow">WARISAN MOTIF · KARYA PENUH MAKNA</p>
 
@@ -435,6 +504,11 @@ function ProfilePage() {
     return () => { active = false }
   }, [])
 
+  const googleMapsUrl = safeGoogleMapsUrl(businessProfile.google_maps_url)
+  const googleMapsEmbedUrl = googleMapsUrl
+    ? buildGoogleMapsEmbedUrl(googleMapsUrl, businessProfile.address)
+    : ''
+
   return (
     <PageLayout>
       <div className="profile-background">
@@ -486,6 +560,43 @@ function ProfilePage() {
           <div className="profile-info-icon"><ProfileInfoIcon kind="house" /></div>
           <p> Panjang (Pekalongan) dan Pakembaran (Slawi) Kabupaten Tegal.</p>
         </section>
+
+        {googleMapsUrl && googleMapsEmbedUrl && (
+          <section className="profile-location-section" aria-label="Lokasi Ononan Batik di Google Maps">
+            <div className="profile-location-copy">
+              <span className="panel-kicker">KUNJUNGI KAMI</span>
+              <h2>Temukan lokasi Ononan Batik.</h2>
+              <p>Ingin datang langsung? Lihat lokasi toko kami di peta, lalu buka Google Maps untuk melihat lokasi dan petunjuk arah.</p>
+              <p className="profile-location-address">{businessProfile.address || DEFAULT_PUBLIC_BUSINESS_PROFILE.address}</p>
+            </div>
+            <div className="profile-map-card">
+              <div className="profile-map-frame">
+                <iframe
+                  src={googleMapsEmbedUrl}
+                  title="Pratinjau peta lokasi Ononan Batik"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                />
+                <a
+                  className="profile-map-open-overlay"
+                  href={googleMapsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Buka lokasi Ononan Batik di Google Maps"
+                >
+                  <span>Buka di Google Maps <span aria-hidden="true">↗</span></span>
+                </a>
+              </div>
+              <a className="profile-map-footer" href={googleMapsUrl} target="_blank" rel="noreferrer">
+                <span className="profile-map-footer-icon"><ProfileInfoIcon kind="pin" /></span>
+                <span className="profile-map-footer-copy"><strong>Ononan Batik</strong><small>{businessProfile.address || DEFAULT_PUBLIC_BUSINESS_PROFILE.address}</small></span>
+                <span className="profile-map-footer-arrow" aria-hidden="true">↗</span>
+              </a>
+            </div>
+          </section>
+        )}
       </div>
     </PageLayout>
   )
@@ -1452,6 +1563,13 @@ function OrderTrackingPage() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [cancelling, setCancelling] = useState(false)
+  const [reviewStatus, setReviewStatus] = useState<CustomerOrderReviewStatus | null>(null)
+  const [reviewLoading, setReviewLoading] = useState(false)
+  const [reviewRating, setReviewRating] = useState(5)
+  const [reviewText, setReviewText] = useState('')
+  const [reviewSubmitting, setReviewSubmitting] = useState(false)
+  const [reviewError, setReviewError] = useState('')
+  const [reviewMessage, setReviewMessage] = useState('')
 
   useEffect(() => {
     let active = true
@@ -1485,6 +1603,65 @@ function OrderTrackingPage() {
     })
     return () => { cancelled = true }
   }, [orderNumber, accessToken, refreshKey])
+
+  useEffect(() => {
+    let active = true
+    if (!order || !orderNumber || !accessToken) {
+      setReviewStatus(null)
+      setReviewLoading(false)
+      return () => { active = false }
+    }
+
+    setReviewLoading(true)
+    setReviewError('')
+    void fetchCustomerOrderReview({ orderNumber: order.order_number, accessToken })
+      .then((result) => {
+        if (!active) return
+        if (result.error) {
+          setReviewStatus(null)
+          setReviewError('Fitur rating belum dapat dimuat. Silakan coba muat ulang halaman atau hubungi admin.')
+          return
+        }
+        setReviewStatus(result.data)
+        setReviewRating(result.data?.rating ?? 5)
+        setReviewText(result.data?.review_text ?? '')
+      })
+      .catch((err: unknown) => {
+        if (!active) return
+        console.error('Gagal memuat status ulasan pelanggan:', err)
+        setReviewStatus(null)
+        setReviewError('Fitur rating belum dapat dimuat. Silakan coba muat ulang halaman.')
+      })
+      .finally(() => { if (active) setReviewLoading(false) })
+
+    return () => { active = false }
+  }, [order, orderNumber, accessToken])
+
+  async function handleSubmitCustomerReview(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!order || reviewSubmitting || !reviewStatus?.eligible || reviewStatus.submitted) return
+    setReviewSubmitting(true)
+    setReviewError('')
+    setReviewMessage('')
+    try {
+      const result = await submitCustomerOrderReview({
+        orderNumber: order.order_number,
+        accessToken,
+        rating: reviewRating,
+        reviewText: reviewText.trim(),
+      })
+      if (result.error || !result.data) throw new Error(result.error || 'Ulasan belum berhasil disimpan.')
+      setReviewStatus(result.data)
+      setReviewRating(result.data.rating ?? reviewRating)
+      setReviewText(result.data.review_text ?? '')
+      setReviewMessage('Terima kasih! Rating dan ulasan Anda berhasil dikirim ke Ononan Batik.')
+    } catch (err) {
+      console.error('Pengiriman rating gagal:', err)
+      setReviewError(err instanceof Error ? err.message : 'Ulasan belum berhasil dikirim. Silakan coba lagi.')
+    } finally {
+      setReviewSubmitting(false)
+    }
+  }
 
   const canCancel = Boolean(order && order.fulfillment_status === 'awaiting_payment' && order.payment_status !== 'paid' && !order.stock_released_at && !order.rejection_reason)
   const isRejected = Boolean(order?.fulfillment_status === 'cancelled' && order.rejection_reason)
@@ -1562,6 +1739,70 @@ function OrderTrackingPage() {
             notes={order.notes}
             items={receiptItems}
           />
+
+          {reviewLoading && (isConfirmed || isRejected) && (
+            <section className="customer-review-panel"><p>Memeriksa ketersediaan rating...</p></section>
+          )}
+          {reviewError && (isConfirmed || isRejected) && (
+            <div className="checkout-page-error" role="alert">{reviewError}</div>
+          )}
+          {reviewMessage && <div className="checkout-notice success" role="status">{reviewMessage}</div>}
+          {reviewStatus?.submitted && (
+            <section className="customer-review-panel customer-review-submitted" aria-label="Ulasan Anda">
+              <p className="panel-kicker">ULASAN ANDA</p>
+              <h2>Terima kasih atas penilaian Anda.</h2>
+              <div className="customer-review-stars customer-review-stars-static" aria-label={`Rating ${reviewStatus.rating ?? 0} dari 5 bintang`}>
+                {Array.from({ length: 5 }, (_, index) => <span key={index} className={index < (reviewStatus.rating ?? 0) ? 'active' : ''}>★</span>)}
+                <strong>{reviewStatus.rating}/5</strong>
+              </div>
+              {reviewStatus.review_text ? <p className="customer-review-submitted-text">“{reviewStatus.review_text}”</p> : <p className="customer-review-submitted-text">Anda memberi rating tanpa komentar tertulis.</p>}
+              {reviewStatus.created_at && <p className="customer-review-date">Dikirim {new Date(reviewStatus.created_at).toLocaleString('id-ID')}</p>}
+            </section>
+          )}
+          {reviewStatus?.eligible && !reviewStatus.submitted && (
+            <section className="customer-review-panel" aria-label="Beri rating dan ulasan">
+              <p className="panel-kicker">BAGIKAN PENGALAMAN</p>
+              <h2>Bagaimana pengalaman Anda?</h2>
+              <p className="customer-review-description">Rating dan ulasan ini opsional. Masukan Anda membantu Ononan Batik meningkatkan layanan.</p>
+              <form onSubmit={(event) => void handleSubmitCustomerReview(event)}>
+                <label className="customer-review-label">Rating Anda</label>
+                <div className="customer-review-stars" role="radiogroup" aria-label="Pilih rating dari 1 sampai 5 bintang">
+                  {Array.from({ length: 5 }, (_, index) => {
+                    const value = index + 1
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={reviewRating === value}
+                        aria-label={`${value} bintang`}
+                        className={value <= reviewRating ? 'active' : ''}
+                        onClick={() => setReviewRating(value)}
+                        disabled={reviewSubmitting}
+                      >★</button>
+                    )
+                  })}
+                  <span>{reviewRating} dari 5</span>
+                </div>
+                <label className="customer-review-label" htmlFor="customer-order-review-text">Ulasan (opsional)</label>
+                <textarea
+                  id="customer-order-review-text"
+                  value={reviewText}
+                  onChange={(event) => setReviewText(event.target.value)}
+                  maxLength={1200}
+                  rows={4}
+                  placeholder="Ceritakan pengalaman Anda berbelanja di Ononan Batik..."
+                  disabled={reviewSubmitting}
+                />
+                <div className="customer-review-form-footer">
+                  <span>{reviewText.length}/1200 karakter</span>
+                  <button className="button button-primary" type="submit" disabled={reviewSubmitting}>
+                    {reviewSubmitting ? 'Mengirim ulasan...' : 'Kirim rating & ulasan'}
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
 
           {!isConfirmed && !isRejected && !isCancelled && whatsappUrl && (
             <a className="button button-primary checkout-whatsapp-button" href={whatsappUrl} target="_blank" rel="noreferrer">Konfirmasi via WhatsApp Admin</a>

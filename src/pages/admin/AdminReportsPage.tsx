@@ -39,6 +39,16 @@ function isReportEligibleOrder(order: ReportOrderRow) {
     && Boolean(order.sales_recognized_at)
 }
 
+type CustomerReview = {
+  id: string
+  order_id: string
+  order_number: string
+  customer_name: string
+  rating: number
+  review_text: string | null
+  created_at: string
+}
+
 type SalesItem = {
   order_id: string
   product_name_snapshot: string
@@ -224,6 +234,9 @@ export default function AdminReportsPage() {
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null)
   const [historySearch, setHistorySearch] = useState('')
   const [searchingHistory, setSearchingHistory] = useState(false)
+  const [customerReviews, setCustomerReviews] = useState<CustomerReview[]>([])
+  const [reviewsLoading, setReviewsLoading] = useState(true)
+  const [reviewsError, setReviewsError] = useState('')
 
   useEffect(() => {
     let active = true
@@ -231,6 +244,8 @@ export default function AdminReportsPage() {
     async function loadReport() {
       setLoading(true)
       setRecentOrdersLoading(true)
+      setReviewsLoading(true)
+      setReviewsError('')
       setError('')
 
       try {
@@ -262,6 +277,22 @@ export default function AdminReportsPage() {
           if (active) navigate('/admin/login', { replace: true })
           return
         }
+
+        const { data: reviewRows, error: reviewsQueryError } = await supabase
+          .from('order_reviews')
+          .select('id, order_id, order_number, customer_name, rating, review_text, created_at')
+          .order('created_at', { ascending: false })
+          .limit(50)
+
+        if (!active) return
+        if (reviewsQueryError) {
+          setCustomerReviews([])
+          setReviewsError(`Ulasan belum dapat dimuat: ${reviewsQueryError.message}. Pastikan SQL migrasi rating sudah dijalankan.`)
+        } else {
+          setCustomerReviews((reviewRows ?? []) as CustomerReview[])
+          setReviewsError('')
+        }
+        setReviewsLoading(false)
 
         const { data: recentRows, error: recentRowsError } = await supabase
           .from('orders')
@@ -391,7 +422,10 @@ export default function AdminReportsPage() {
           )
         }
       } finally {
-        if (active) setLoading(false)
+        if (active) {
+          setLoading(false)
+          setReviewsLoading(false)
+        }
       }
     }
 
@@ -611,6 +645,52 @@ export default function AdminReportsPage() {
             </section>
           </>
         ) : null}
+
+        <section className="admin-report-panel admin-customer-reviews-panel">
+          <div className="admin-report-panel-heading admin-customer-reviews-heading">
+            <div>
+              <h2>Notifikasi & Ulasan Pelanggan</h2>
+              <p>Rating dan komentar yang dikirim pelanggan dari halaman cek pesanan. Ulasan bersifat opsional.</p>
+            </div>
+            <button type="button" className="admin-outline-button" onClick={() => setReloadKey((key) => key + 1)} disabled={reviewsLoading}>
+              {reviewsLoading ? 'Memuat...' : 'Muat ulang ulasan'}
+            </button>
+          </div>
+          {reviewsError && <div className="admin-data-warning" role="alert">{reviewsError}</div>}
+          {reviewsLoading ? (
+            <div className="admin-report-empty">Memuat ulasan pelanggan...</div>
+          ) : customerReviews.length === 0 ? (
+            <div className="admin-report-empty">Belum ada rating atau ulasan dari pelanggan. Pesanan tanpa ulasan tidak akan muncul di sini.</div>
+          ) : (
+            <>
+              <div className="admin-customer-reviews-summary">
+                <strong>{customerReviews.length} ulasan terbaru</strong>
+                <span>Rata-rata dari daftar terbaru: {(
+                  customerReviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / customerReviews.length
+                ).toLocaleString('id-ID', { maximumFractionDigits: 1 })}/5 bintang</span>
+              </div>
+              <div className="admin-customer-reviews-list">
+                {customerReviews.map((review) => (
+                  <article className="admin-customer-review-card" key={review.id}>
+                    <div className="admin-customer-review-topline">
+                      <div>
+                        <strong>{review.customer_name || 'Pelanggan'}</strong>
+                        <span className="admin-customer-review-order">Pesanan {review.order_number}</span>
+                      </div>
+                      <time dateTime={review.created_at}>{new Date(review.created_at).toLocaleString('id-ID')}</time>
+                    </div>
+                    <div className="admin-customer-review-rating" aria-label={`Rating ${review.rating} dari 5 bintang`}>
+                      {Array.from({ length: 5 }, (_, index) => <span key={index} className={index < Number(review.rating) ? 'active' : ''}>★</span>)}
+                      <strong>{review.rating}/5</strong>
+                    </div>
+                    <p className="admin-customer-review-text">{review.review_text?.trim() ? review.review_text : 'Pelanggan memberi rating tanpa komentar tertulis.'}</p>
+                  </article>
+                ))}
+              </div>
+              <p className="admin-report-footnote">Ditampilkan maksimal 50 ulasan terbaru. Muat ulang untuk memeriksa kiriman baru.</p>
+            </>
+          )}
+        </section>
 
         <section className="admin-report-panel admin-report-exclusion-panel">
           <div className="admin-report-panel-heading">
