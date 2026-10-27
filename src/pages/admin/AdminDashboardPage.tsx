@@ -86,7 +86,7 @@ function formatRupiah(value: number) {
 
 export default function AdminDashboardPage() {
   const navigate = useNavigate()
-  const [checking, setChecking] = useState(true)
+  const [summaryLoading, setSummaryLoading] = useState(true)
   const [displayName, setDisplayName] = useState('Admin')
   const [role, setRole] = useState('')
   const [summary, setSummary] =
@@ -339,7 +339,9 @@ export default function AdminDashboardPage() {
           setDataError('Dashboard gagal memuat data. Silakan muat ulang.')
         }
       } finally {
-        if (active) setChecking(false)
+        if (active) {
+          setSummaryLoading(false)
+        }
       }
     }
 
@@ -361,48 +363,40 @@ export default function AdminDashboardPage() {
     navigate('/admin/login', { replace: true })
   }
 
-  if (checking) {
-    return (
-      <main className="admin-loading">
-        <p>Memeriksa akses admin...</p>
-      </main>
-    )
-  }
-
   const statItems = [
     {
       label: 'Omzet Hari Ini',
-      value: formatRupiah(summary.todaySales),
-      trend: getTrendInfo(summary.todaySales, summary.yesterdaySales, true),
+      value: summaryLoading ? '—' : formatRupiah(summary.todaySales),
+      trend: summaryLoading ? null : getTrendInfo(summary.todaySales, summary.yesterdaySales, true),
       context: 'Produk + ongkir · dibanding kemarin',
     },
     {
       label: 'Penjualan Produk Hari Ini',
-      value: formatRupiah(summary.todayProductSales),
-      trend: getTrendInfo(summary.todayProductSales, summary.yesterdayProductSales, true),
+      value: summaryLoading ? '—' : formatRupiah(summary.todayProductSales),
+      trend: summaryLoading ? null : getTrendInfo(summary.todayProductSales, summary.yesterdayProductSales, true),
       context: 'Nilai produk saja',
     },
     {
       label: 'Total Ongkir Hari Ini',
-      value: formatRupiah(summary.todayShippingSales),
-      trend: getTrendInfo(summary.todayShippingSales, summary.yesterdayShippingSales, true),
+      value: summaryLoading ? '—' : formatRupiah(summary.todayShippingSales),
+      trend: summaryLoading ? null : getTrendInfo(summary.todayShippingSales, summary.yesterdayShippingSales, true),
       context: 'Ongkir dari pesanan yang sudah lunas',
     },
     {
       label: 'Pesanan Perlu Diperiksa',
-      value: String(summary.pendingOrders),
-      trend: getTrendInfo(summary.pendingCreatedToday, summary.pendingCreatedYesterday, false),
+      value: summaryLoading ? '—' : String(summary.pendingOrders),
+      trend: summaryLoading ? null : getTrendInfo(summary.pendingCreatedToday, summary.pendingCreatedYesterday, false),
       context: 'Pesanan baru hari ini dibanding kemarin',
     },
     {
       label: 'Varian Stok Kritis',
-      value: String(summary.criticalVariants),
-      trend: getTrendInfo(summary.criticalVariants, summary.criticalVariantsAtStartOfDay, false),
+      value: summaryLoading ? '—' : String(summary.criticalVariants),
+      trend: summaryLoading ? null : getTrendInfo(summary.criticalVariants, summary.criticalVariantsAtStartOfDay, false),
       context: 'Dibanding perkiraan kondisi awal hari',
     },
     {
       label: 'Produk Terlaris',
-      value: summary.bestSeller,
+      value: summaryLoading ? '—' : summary.bestSeller,
       trend: null,
       context: 'Berdasarkan unit dari transaksi lunas',
     },

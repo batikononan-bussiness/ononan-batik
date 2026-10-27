@@ -56,3 +56,24 @@ svg {
   color: #fffaf4;
   background: #654632;
 }
+
+
+/* Prevent page-level horizontal scrolling on small screens; local data tables keep their own scrollers. */
+html,
+body,
+#root {
+  width: 100%;
+  max-width: 100%;
+}
+
+body {
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (max-width: 420px) {
+  body {
+    font-size: 14px;
+  }
+}
+

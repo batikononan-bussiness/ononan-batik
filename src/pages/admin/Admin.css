@@ -1425,3 +1425,504 @@
   border-color: #ad7066;
   background: #f9eeeb;
 }
+
+
+/* Mobile layout refinements for all admin workspaces. */
+.admin-shell,
+.admin-main,
+.admin-management-card,
+.admin-topbar,
+.admin-topbar > div {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-management-card,
+.admin-welcome,
+.admin-next-panel {
+  overflow-wrap: anywhere;
+}
+
+.admin-field input,
+.admin-field select,
+.admin-field textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+@media (max-width: 680px) {
+  .admin-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    overflow-x: clip;
+  }
+
+  .admin-sidebar {
+    position: relative;
+    top: auto;
+    width: 100%;
+    height: auto;
+    min-width: 0;
+    padding: 12px 14px 10px;
+  }
+
+  .admin-sidebar-brand {
+    width: auto;
+    max-width: 100%;
+    margin: 0 0 10px;
+  }
+
+  .admin-sidebar-logo-image {
+    max-width: min(100%, 190px);
+    max-height: 44px;
+  }
+
+  .admin-main {
+    width: 100%;
+    padding: 18px 14px 30px;
+  }
+
+  .admin-topbar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .admin-topbar h1 {
+    font-size: clamp(25px, 7vw, 32px);
+    overflow-wrap: anywhere;
+  }
+
+  .admin-topbar > button,
+  .admin-topbar .admin-outline-button {
+    width: 100%;
+    min-height: 42px;
+  }
+
+  .admin-welcome {
+    padding: 19px 16px;
+  }
+
+  .admin-welcome h2 {
+    font-size: clamp(24px, 6.5vw, 31px);
+  }
+
+  .admin-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .admin-stat-card {
+    min-width: 0;
+    padding: 14px 12px;
+  }
+
+  .admin-stat-card > span {
+    font-size: 10px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-stat-card strong {
+    margin-top: 12px;
+    font-size: clamp(20px, 5.7vw, 27px);
+    overflow-wrap: anywhere;
+  }
+
+  .admin-stat-card p {
+    overflow-wrap: anywhere;
+  }
+
+  .admin-management-card {
+    padding: 16px;
+    margin-top: 16px;
+  }
+
+  .admin-management-card h2,
+  .admin-management-card h3 {
+    overflow-wrap: anywhere;
+  }
+
+  .admin-section-heading,
+  .admin-inventory-heading,
+  .admin-stock-alert-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .admin-inventory-heading-actions,
+  .admin-form-actions,
+  .admin-variant-actions {
+    justify-content: flex-start;
+    max-width: 100%;
+  }
+
+  .admin-inventory-heading-actions > button,
+  .admin-form-actions > button,
+  .admin-variant-actions > button {
+    min-height: 42px;
+  }
+
+  .admin-table-scroll {
+    width: 100%;
+    margin-top: 14px;
+  }
+
+  .admin-stock-table {
+    min-width: 640px;
+  }
+
+  .admin-product-form,
+  .admin-edit-form,
+  .admin-restock-form {
+    min-width: 0;
+    padding: 14px;
+  }
+
+  .admin-inline-form {
+    min-width: 0;
+  }
+
+  .admin-transaction-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .admin-transaction-product-list {
+    max-height: 360px;
+  }
+
+  .admin-transaction-product {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .admin-transaction-product > button {
+    width: 100%;
+    min-height: 42px;
+  }
+
+  .admin-transaction-checkout {
+    padding: 14px;
+  }
+
+  .admin-cart-line-heading,
+  .admin-cart-line-bottom {
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .admin-cart-line-heading {
+    flex-wrap: wrap;
+  }
+
+  .admin-quantity-field {
+    width: min(100%, 130px);
+  }
+
+  .admin-cart-total {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .admin-cart-total strong {
+    font-size: clamp(19px, 5.7vw, 23px);
+  }
+
+  .admin-submit-sale,
+  .admin-receipt-actions > button {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .admin-receipt-print {
+    width: 100%;
+    max-width: 100%;
+    padding: 16px;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-receipt-customer {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .admin-receipt-actions {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 420px) {
+  .admin-main {
+    padding: 14px 10px 24px;
+  }
+
+  .admin-management-card {
+    padding: 13px;
+  }
+
+  .admin-stat-grid {
+    gap: 8px;
+  }
+
+  .admin-stat-card {
+    padding: 12px 10px;
+  }
+
+  .admin-stat-card strong {
+    font-size: clamp(18px, 5.5vw, 23px);
+  }
+}
+
+@media screen and (max-width: 680px) {
+  .admin-stock-table {
+    min-width: 640px;
+  }
+}
+
+@media print {
+  .admin-receipt-print .admin-stock-table {
+    min-width: 0 !important;
+  }
+}
+
+
+
+/* Perbaikan tambahan mobile: login tetap memakai foto latar dan konten admin tidak melebar. */
+.admin-shell,
+.admin-main,
+.admin-main > *,
+.admin-main .admin-management-card,
+.admin-main .admin-stock-alert-panel,
+.admin-main .admin-welcome,
+.admin-main .admin-next-panel,
+.admin-main .admin-report-panel,
+.admin-main .admin-settings-card,
+.admin-main .admin-transaction-layout,
+.admin-main .admin-topbar {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.admin-main {
+  width: 100%;
+}
+
+.admin-main input,
+.admin-main select,
+.admin-main textarea,
+.admin-main button {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.admin-table-scroll,
+.admin-report-transactions-scroll {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #b79b80 #f4ece3;
+}
+
+.admin-stock-table,
+.admin-report-transactions-table {
+  max-width: none;
+}
+
+.admin-stock-alert-product,
+.admin-stock-alert-quantity,
+.admin-stock-alert-quantity span,
+.admin-stock-alert-quantity strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 680px) {
+  /* Background login tetap tampil di HP; form berada pada panel ivory yang mudah dibaca. */
+  .admin-login-layout {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-height: 100vh;
+    min-height: 100svh;
+    background-color: var(--admin-brown-900, #342319);
+    background-image:
+      linear-gradient(rgba(37, 24, 17, 0.42), rgba(37, 24, 17, 0.62)),
+      url("/images/ononan-hero-admin.png"),
+      url("/images/ononan-hero.jpg");
+    background-position: center, center, center;
+    background-size: cover, cover, cover;
+    background-repeat: no-repeat, no-repeat, no-repeat;
+  }
+
+  .admin-login-form-side {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: 20px 14px 30px;
+    background: transparent;
+  }
+
+  .admin-login-brand {
+    max-width: 100%;
+  }
+
+  .admin-login-logo-image {
+    max-width: min(220px, 72vw);
+    max-height: 58px;
+  }
+
+  .admin-login-card {
+    width: 100%;
+    max-width: 430px;
+    margin: 24px auto;
+    padding: clamp(20px, 5vw, 28px) clamp(16px, 4.5vw, 24px);
+    border: 1px solid rgba(229, 217, 204, 0.95);
+    background: rgba(255, 250, 244, 0.97);
+    box-shadow: 0 18px 48px rgba(20, 10, 5, 0.2);
+  }
+
+  .admin-login-art {
+    display: none;
+  }
+
+  .admin-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .admin-sidebar,
+  .admin-sidebar-nav,
+  .admin-sidebar-nav-grouped,
+  .admin-sidebar-group,
+  .admin-sidebar-group-items {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .admin-main {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 18px 12px 26px;
+  }
+
+  .admin-main > *,
+  .admin-main section,
+  .admin-main article,
+  .admin-main form,
+  .admin-main .admin-section-heading,
+  .admin-main .admin-inventory-heading,
+  .admin-main .admin-stock-alert-header,
+  .admin-main .admin-report-toolbar,
+  .admin-main .admin-report-panel-heading {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .admin-management-card,
+  .admin-stock-alert-panel,
+  .admin-welcome,
+  .admin-next-panel,
+  .admin-report-panel,
+  .admin-settings-card {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 15px 12px;
+  }
+
+  /* Kartu peringatan stok menjadi susunan vertikal agar teks batas minimum tidak terpotong. */
+  .admin-stock-alert-row {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 7px;
+  }
+
+  .admin-stock-alert-product,
+  .admin-stock-alert-status,
+  .admin-stock-alert-quantity {
+    grid-column: 1;
+    justify-self: stretch;
+    width: 100%;
+    max-width: 100%;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .admin-stock-alert-quantity {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+  }
+
+  .admin-stock-alert-quantity span {
+    white-space: normal;
+  }
+
+  .admin-stock-alert-status {
+    justify-self: start;
+    width: fit-content;
+  }
+
+  .admin-table-scroll,
+  .admin-report-transactions-scroll {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin-right: 0;
+    border-bottom: 1px solid #e5d9cc;
+  }
+
+  .admin-topbar h1,
+  .admin-management-card h2,
+  .admin-management-card h3,
+  .admin-report-toolbar h1,
+  .admin-report-panel-heading h2 {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 420px) {
+  .admin-main {
+    padding: 14px 9px 22px;
+  }
+
+  .admin-management-card,
+  .admin-stock-alert-panel,
+  .admin-welcome,
+  .admin-next-panel,
+  .admin-report-panel,
+  .admin-settings-card {
+    padding: 13px 10px;
+  }
+
+  .admin-login-form-side {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+}

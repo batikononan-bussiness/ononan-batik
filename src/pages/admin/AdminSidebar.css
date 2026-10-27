@@ -144,3 +144,104 @@
   width: 100%;
   min-height: 43px;
 }
+
+
+/* Compact, horizontally scrollable admin navigation on phones. */
+@media (max-width: 680px) {
+  .admin-sidebar-nav.admin-sidebar-nav-grouped {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    margin: 0 -2px;
+    padding: 2px 2px 9px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: #76553d transparent;
+  }
+
+  .admin-sidebar-group {
+    flex: 0 0 auto;
+    width: max-content;
+    max-width: max-content;
+    padding-left: 10px;
+    border-left: 1px solid #60432f;
+  }
+
+  .admin-sidebar-group:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .admin-sidebar-group .admin-sidebar-caption {
+    margin: 0 0 6px 2px;
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+  }
+
+  .admin-sidebar-group-items {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .admin-sidebar-group .admin-nav-item {
+    display: inline-flex;
+    width: auto;
+    min-width: max-content;
+    min-height: 42px;
+    padding: 0 10px;
+    gap: 7px;
+    white-space: nowrap;
+    font-size: 11px;
+  }
+
+  .admin-sidebar .admin-nav-icon,
+  .admin-sidebar .admin-nav-icon svg {
+    width: 16px;
+    height: 16px;
+    min-width: 16px;
+    flex-basis: 16px;
+  }
+
+  .admin-sidebar .admin-nav-label {
+    white-space: nowrap;
+  }
+
+  .admin-sidebar-bottom {
+    margin-top: 8px;
+    padding-top: 10px;
+    border-top: 1px solid #493123;
+  }
+
+  .admin-sidebar-bottom .admin-logout-button {
+    min-height: 42px;
+  }
+}
+
+
+
+/* Mobile safety: keep navigation groups inside the device viewport. */
+@media (max-width: 680px) {
+  .admin-sidebar,
+  .admin-sidebar-brand,
+  .admin-sidebar-nav,
+  .admin-sidebar-group,
+  .admin-sidebar-group-items,
+  .admin-sidebar-bottom {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .admin-sidebar .admin-nav-label {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

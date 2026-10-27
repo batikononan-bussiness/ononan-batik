@@ -1,0 +1,219 @@
+/* Ononan Batik - subtle motion layer for customer and admin pages.
+   Kept in a separate file so existing page styles and layouts stay intact. */
+:root {
+  --ononan-motion-fast: 150ms;
+  --ononan-motion-normal: 220ms;
+  --ononan-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [role="button"] {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: var(--ononan-motion-normal);
+    transition-timing-function: var(--ononan-motion-ease);
+  }
+
+  button:not(:disabled),
+  .button,
+  .header-order,
+  .menu-toggle,
+  .product-button,
+  .admin-nav-item:not(:disabled),
+  .admin-logout-button,
+  .admin-action-button:not(:disabled),
+  .admin-outline-button:not(:disabled),
+  .admin-login-submit:not(:disabled),
+  .admin-report-period-button,
+  .admin-report-exclude-button,
+  .admin-settings-danger,
+  .profile-map-footer,
+  .card-link {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: var(--ononan-motion-fast);
+    transition-timing-function: var(--ononan-motion-ease);
+  }
+
+  input,
+  select,
+  textarea,
+  .admin-field input,
+  .admin-field select,
+  .admin-field textarea,
+  .checkout-field input,
+  .checkout-field select,
+  .checkout-field textarea,
+  .admin-settings-field input,
+  .admin-settings-field textarea {
+    transition-property: border-color, box-shadow, background-color;
+    transition-duration: var(--ononan-motion-normal);
+    transition-timing-function: var(--ononan-motion-ease);
+  }
+
+  .product-card,
+  .explore-card,
+  .profile-map-card,
+  .profile-info-card,
+  .customer-history-card,
+  .customer-review-panel,
+  .admin-stat-card,
+  .admin-management-card,
+  .admin-stock-alert-panel,
+  .admin-report-summary-card,
+  .admin-customer-review-card,
+  .admin-settings-card,
+  .admin-report-panel,
+  .admin-inventory-product,
+  .admin-photo-item,
+  .aonline-order-card {
+    transition-property: border-color, box-shadow, transform;
+    transition-duration: var(--ononan-motion-normal);
+    transition-timing-function: var(--ononan-motion-ease);
+  }
+
+  .page-content,
+  .admin-main,
+  .admin-login-card,
+  .admin-login-art {
+    animation: ononan-soft-enter 240ms var(--ononan-motion-ease) both;
+  }
+
+  .home-hero .hero-copy {
+    animation: ononan-soft-enter 300ms var(--ononan-motion-ease) both;
+  }
+
+  .admin-data-success,
+  .admin-data-warning,
+  .checkout-notice,
+  .checkout-page-error,
+  .admin-report-action-message {
+    animation: ononan-notice-enter 180ms var(--ononan-motion-ease) both;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .button:not(:disabled):hover,
+    button:not(:disabled):hover,
+    .header-order:hover,
+    .admin-action-button:not(:disabled):hover,
+    .admin-outline-button:not(:disabled):hover,
+    .admin-login-submit:not(:disabled):hover,
+    .admin-report-period-button:hover,
+    .admin-report-exclude-button:hover,
+    .admin-settings-danger:hover,
+    .admin-nav-item:not(:disabled):hover {
+      transform: translateY(-1px);
+    }
+
+    .product-card:hover,
+    .explore-card:hover,
+    .profile-map-card:hover,
+    .profile-info-card:hover,
+    .customer-history-card:hover,
+    .admin-stat-card:hover,
+    .admin-settings-card:hover,
+    .admin-customer-review-card:hover,
+    .admin-photo-item:hover {
+      transform: translateY(-2px);
+    }
+  }
+
+  button:not(:disabled):active,
+  .button:active,
+  .admin-action-button:not(:disabled):active,
+  .admin-outline-button:not(:disabled):active,
+  .admin-nav-item:not(:disabled):active {
+    transform: translateY(0) scale(0.99);
+  }
+
+  /* Mobile customer navigation: animate height/opacity rather than abruptly
+     switching between display:none and display:grid. */
+  @media (max-width: 760px) {
+    .header-inner .site-nav:not(.site-nav-open) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      max-height: 0;
+      height: auto;
+      margin: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      overflow: hidden;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateY(-5px);
+      transition:
+        max-height 240ms var(--ononan-motion-ease),
+        opacity 170ms ease,
+        transform 220ms var(--ononan-motion-ease),
+        padding 220ms var(--ononan-motion-ease),
+        visibility 0s linear 240ms;
+    }
+
+    .header-inner .site-nav.site-nav-open {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      max-height: 360px;
+      padding-top: 2px;
+      padding-bottom: 2px;
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transform: translateY(0);
+      transition:
+        max-height 260ms var(--ononan-motion-ease),
+        opacity 190ms ease,
+        transform 220ms var(--ononan-motion-ease),
+        padding 220ms var(--ononan-motion-ease),
+        visibility 0s;
+    }
+  }
+}
+
+@keyframes ononan-soft-enter {
+  from {
+    opacity: 0.01;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ononan-notice-enter {
+  from {
+    opacity: 0.35;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Respect device accessibility settings and keep content fully static when requested. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+
+  .header-inner .site-nav,
+  .header-inner .site-nav.site-nav-open {
+    transition: none !important;
+  }
+}

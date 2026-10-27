@@ -192,3 +192,76 @@
   font-weight: 400;
   line-height: 1.7;
 }
+
+
+/* Touch-friendly settings forms on mobile devices. */
+@media (max-width: 680px) {
+  .admin-settings-grid,
+  .admin-settings-column,
+  .admin-settings-card {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .admin-settings-card {
+    padding: 17px 15px;
+  }
+
+  .admin-settings-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+  }
+
+  .admin-settings-field.full-width {
+    grid-column: auto;
+  }
+
+  .admin-settings-field input,
+  .admin-settings-field textarea {
+    font-size: 16px;
+  }
+
+  .admin-settings-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .admin-settings-actions .admin-action-button,
+  .admin-settings-actions .admin-outline-button,
+  .admin-settings-actions button {
+    width: 100%;
+    min-height: 43px;
+  }
+
+  .admin-settings-file-input {
+    box-sizing: border-box;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
+
+
+/* Prevent long settings values and form controls from expanding the mobile layout. */
+.admin-settings-grid,
+.admin-settings-column,
+.admin-settings-card,
+.admin-settings-form-grid,
+.admin-settings-field {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-settings-field input,
+.admin-settings-field textarea,
+.admin-settings-file-input {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 620px) {
+  .admin-settings-card { padding: 15px 12px; }
+  .admin-settings-actions { align-items: stretch; flex-direction: column; }
+  .admin-settings-actions > button { width: 100%; min-height: 42px; }
+}

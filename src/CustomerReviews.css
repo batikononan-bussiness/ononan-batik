@@ -163,3 +163,29 @@
 @media (prefers-reduced-motion: reduce) {
   .customer-review-stars button { transition: none; }
 }
+
+
+/* Touch-friendly mobile rating form. */
+@media (max-width: 600px) {
+  .customer-review-panel {
+    padding: 16px;
+  }
+
+  .customer-review-stars {
+    gap: 8px;
+  }
+
+  .customer-review-stars button {
+    min-width: 38px;
+    min-height: 42px;
+    padding: 4px 3px;
+    font-size: 30px;
+    touch-action: manipulation;
+  }
+
+  .customer-review-panel textarea {
+    min-height: 120px;
+    font-size: 16px;
+  }
+}
+

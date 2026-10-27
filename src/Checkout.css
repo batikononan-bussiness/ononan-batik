@@ -611,3 +611,176 @@
   .order-receipt-customer { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .order-receipt-customer .order-receipt-address { grid-column: auto; }
 }
+
+
+/* Mobile refinements for checkout, receipt, order status and history. */
+@media (max-width: 760px) {
+  .checkout-form {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .checkout-form-fields,
+  .checkout-summary,
+  .checkout-created,
+  .online-receipt-print-area {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .checkout-summary {
+    padding: 16px;
+  }
+
+  .checkout-product-heading {
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .checkout-product-heading img,
+  .checkout-photo-placeholder {
+    width: 88px;
+    height: 108px;
+  }
+
+  .checkout-product-heading h2 {
+    font-size: 20px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .checkout-product-details,
+  .checkout-form-fields,
+  .checkout-summary-product,
+  .checkout-order-line {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .checkout-quantity-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .checkout-created h2 {
+    font-size: clamp(24px, 6vw, 29px);
+    overflow-wrap: anywhere;
+  }
+
+  .online-receipt-header {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .online-receipt-order-meta {
+    justify-items: start;
+    width: 100%;
+  }
+
+  .online-receipt-order-meta strong,
+  .checkout-order-number {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .online-receipt-customer {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .online-receipt-customer .full {
+    grid-column: auto;
+  }
+
+  .online-receipt-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .online-receipt-table {
+    min-width: 490px;
+  }
+
+  .online-receipt-totals {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .customer-history-panel,
+  .customer-history-card {
+    min-width: 0;
+    padding: 16px;
+  }
+
+  .customer-history-card-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .customer-history-status {
+    white-space: normal;
+    max-width: 100%;
+  }
+
+  .checkout-status-row {
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .checkout-status-row span {
+    min-width: 0;
+  }
+
+  .checkout-status-row strong {
+    max-width: 62%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+}
+
+@media (max-width: 520px) {
+  .checkout-form-fields,
+  .checkout-summary {
+    padding: 14px;
+  }
+
+  .checkout-field input,
+  .checkout-field select,
+  .checkout-field textarea {
+    font-size: 16px;
+  }
+
+  .checkout-quantity-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .checkout-order-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    font-size: 11px;
+  }
+
+  .checkout-order-line > strong {
+    max-width: 115px;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .online-receipt-print-area {
+    padding: 14px;
+  }
+
+  .online-receipt-header h2 {
+    font-size: 25px;
+  }
+
+  .checkout-tracking-actions .button,
+  .customer-history-actions .button {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+

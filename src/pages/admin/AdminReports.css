@@ -524,3 +524,190 @@
   }
   .admin-customer-review-topline time { text-align: left; }
 }
+
+
+/* Keep report content readable on mobile; wide tables scroll inside their own panel. */
+@media (max-width: 680px) {
+  .admin-report-toolbar {
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+
+  .admin-report-toolbar h1 {
+    font-size: clamp(25px, 7vw, 32px);
+    overflow-wrap: anywhere;
+  }
+
+  .admin-report-periods {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    width: 100%;
+    padding: 4px;
+  }
+
+  .admin-report-period-button {
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 5px;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-report-panel {
+    min-width: 0;
+    padding: 15px;
+    margin-bottom: 15px;
+  }
+
+  .admin-report-panel-heading {
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .admin-report-panel-heading h2 {
+    font-size: clamp(20px, 5.8vw, 25px);
+    line-height: 1.3;
+  }
+
+  .admin-report-count-note {
+    white-space: normal;
+    line-height: 1.5;
+  }
+
+  .admin-report-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .admin-report-summary-card {
+    min-width: 0;
+    padding: 14px 12px;
+  }
+
+  .admin-report-summary-card strong {
+    font-size: clamp(18px, 5vw, 24px);
+    overflow-wrap: anywhere;
+  }
+
+  .admin-report-summary-card p,
+  .admin-report-summary-card span {
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+  }
+
+  .admin-report-chart-scroll,
+  .admin-report-transactions-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .admin-report-transactions-table {
+    min-width: 790px;
+  }
+
+  .admin-report-history-search > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .admin-report-history-search input {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 42px;
+    font-size: 16px;
+  }
+
+  .admin-report-history-search button {
+    min-height: 42px;
+    padding: 0 8px;
+  }
+
+  .admin-customer-reviews-heading {
+    align-items: stretch;
+  }
+
+  .admin-customer-reviews-heading .admin-outline-button {
+    width: 100%;
+    min-height: 42px;
+  }
+
+  .admin-customer-reviews-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-customer-review-card {
+    padding: 14px;
+  }
+
+  .admin-customer-review-topline {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .admin-customer-review-topline time {
+    text-align: left;
+  }
+}
+
+@media (max-width: 420px) {
+  .admin-report-summary-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-report-periods {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .admin-report-best-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px 9px;
+  }
+
+  .admin-report-best-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .admin-report-best-count {
+    min-width: 0;
+  }
+}
+
+
+
+/* Mobile: report panels fit the viewport; only wide data areas scroll horizontally. */
+.admin-report-toolbar,
+.admin-report-summary-grid,
+.admin-report-summary-card,
+.admin-report-panel,
+.admin-report-panel-heading,
+.admin-report-best-sellers,
+.admin-report-best-row,
+.admin-report-exclusion-panel,
+.admin-report-transactions-scroll {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-report-transactions-scroll {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #b79b80 #f4ece3;
+}
+
+@media (max-width: 560px) {
+  .admin-report-panel { padding: 15px 12px; }
+  .admin-report-panel-heading { flex-direction: column; gap: 8px; }
+  .admin-report-count-note { white-space: normal; }
+  .admin-report-best-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .admin-report-best-count { min-width: 0; text-align: left; }
+}

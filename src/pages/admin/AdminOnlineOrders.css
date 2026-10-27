@@ -108,3 +108,126 @@
   .aonline-print-target .aonline-print-items tr { break-inside: avoid; }
   .aonline-print-target .aonline-print-receipt-header, .aonline-print-target .aonline-print-totals, .aonline-print-target .aonline-print-payment { break-inside: avoid; }
 }
+
+
+/* Phone layout for order detail, shipping confirmation and status actions. */
+@media (max-width: 680px) {
+  .aonline-order-list {
+    gap: 14px;
+  }
+
+  .aonline-order-card {
+    min-width: 0;
+    padding: 15px;
+  }
+
+  .aonline-card-heading {
+    gap: 10px;
+  }
+
+  .aonline-card-heading h2 {
+    font-size: clamp(18px, 5vw, 23px);
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .aonline-statuses {
+    justify-content: flex-start;
+  }
+
+  .aonline-status {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.45;
+  }
+
+  .aonline-customer-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .aonline-address {
+    grid-column: auto;
+  }
+
+  .aonline-totals {
+    width: 100%;
+    max-width: 100%;
+    margin: 16px 0 20px;
+  }
+
+  .aonline-shipping-form,
+  .aonline-reject-form {
+    min-width: 0;
+    padding: 14px;
+  }
+
+  .aonline-decision-panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .aonline-reject-button,
+  .aonline-review-actions button,
+  .aonline-print-actions button {
+    width: 100%;
+    min-height: 42px;
+  }
+
+  .aonline-print-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .aonline-print-actions span {
+    line-height: 1.7;
+  }
+
+  .aonline-print-receipt-header {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .aonline-print-receipt-number {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .aonline-print-customer {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .aonline-print-customer .full {
+    grid-column: auto;
+  }
+
+  .aonline-print-payment {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+}
+
+
+
+/* Keep admin online order detail panels inside the mobile content area. */
+.admin-main .aonline-order-list,
+.admin-main .aonline-order-card,
+.admin-main .aonline-card-heading,
+.admin-main .aonline-customer-grid,
+.admin-main .aonline-decision-panel,
+.admin-main .aonline-shipping-form,
+.admin-main .aonline-reject-form,
+.admin-main .aonline-items,
+.admin-main .aonline-print-actions {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 500px) {
+  .aonline-order-card { padding: 14px 12px; }
+  .aonline-totals { width: 100%; max-width: 100%; margin-left: 0; }
+  .aonline-final-total-preview { grid-template-columns: minmax(0, 1fr) auto; }
+  .aonline-print-actions { align-items: stretch; flex-direction: column; }
+  .aonline-print-actions button { width: 100%; min-height: 42px; }
+}
