@@ -1926,3 +1926,24 @@
     padding-left: 12px;
   }
 }
+
+
+/* Foto khusus pada tiap varian/motif */
+.admin-variant-image-preview {
+  display: block;
+  width: 62px;
+  height: 48px;
+  margin-bottom: 8px;
+  border: 1px solid var(--admin-line);
+  object-fit: cover;
+  background: #f8f1e9;
+}
+.admin-variant-edit-preview {
+  display: block;
+  width: min(220px, 100%);
+  max-height: 180px;
+  margin: 5px 0 10px;
+  border: 1px solid var(--admin-line);
+  object-fit: contain;
+  background: #fffaf4;
+}

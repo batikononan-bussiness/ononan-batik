@@ -9,6 +9,7 @@ export type CatalogVariant = {
   stock_quantity: number
   low_stock_threshold: number
   is_active: boolean
+  variant_image_path: string | null
 }
 
 export type CatalogImage = {
@@ -43,7 +44,8 @@ const PRODUCT_FIELDS = `
     price,
     stock_quantity,
     low_stock_threshold,
-    is_active
+    is_active,
+    variant_image_path
   ),
   images:product_images(
     storage_path,

@@ -23,6 +23,7 @@ type ProductVariant = {
   stock_quantity: number
   low_stock_threshold: number
   is_active: boolean
+  variant_image_path: string | null
 }
 
 
@@ -68,6 +69,35 @@ function slugify(value: string) {
     .replace(/^-|-$/g, '')
 }
 
+function getVariantImageExtension(file: File): string | null {
+  if (file.type === 'image/jpeg') return 'jpg'
+  if (file.type === 'image/png') return 'png'
+  if (file.type === 'image/webp') return 'webp'
+  return null
+}
+
+async function uploadVariantImage(
+  file: File,
+  productId: string,
+  variantId: string,
+): Promise<{ path: string | null; error: string | null }> {
+  const extension = getVariantImageExtension(file)
+  if (!extension) {
+    return { path: null, error: 'Format foto harus JPEG, PNG, atau WebP.' }
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    return { path: null, error: 'Ukuran foto motif maksimal 5 MB.' }
+  }
+
+  const path = `${productId}/variants/${variantId}/${crypto.randomUUID()}.${extension}`
+  const { error } = await supabase.storage
+    .from('product-images')
+    .upload(path, file, { contentType: file.type, upsert: false })
+
+  if (error) return { path: null, error: error.message }
+  return { path, error: null }
+}
+
 function formatRupiah(value: number) {
   return new Intl.NumberFormat('id-ID', {
     style: 'currency',
@@ -104,6 +134,7 @@ const [editVariantName, setEditVariantName] = useState('')
 const [editVariantSku, setEditVariantSku] = useState('')
 const [editVariantPrice, setEditVariantPrice] = useState('')
 const [editVariantMinimumStock, setEditVariantMinimumStock] = useState('5')
+const [editVariantImageFile, setEditVariantImageFile] = useState<File | null>(null)
 const [editVariantActive, setEditVariantActive] = useState(true)
 const [savingVariantEdit, setSavingVariantEdit] = useState(false)
 
@@ -112,6 +143,7 @@ const [newVariantName, setNewVariantName] = useState('')
 const [newVariantSku, setNewVariantSku] = useState('')
 const [newVariantPrice, setNewVariantPrice] = useState('')
 const [newVariantMinimumStock, setNewVariantMinimumStock] = useState('5')
+const [newVariantImageFile, setNewVariantImageFile] = useState<File | null>(null)
 const [savingVariantAdd, setSavingVariantAdd] = useState(false)
 
 const [historyError, setHistoryError] = useState('')
@@ -193,7 +225,7 @@ const [historyError, setHistoryError] = useState('')
             supabase
               .from('product_variants')
               .select(
-                'id, product_id, variant_name, sku, price, stock_quantity, low_stock_threshold, is_active',
+                'id, product_id, variant_name, sku, price, stock_quantity, low_stock_threshold, is_active, variant_image_path',
               )
               .order('created_at'),
 
@@ -347,11 +379,30 @@ if (movementError) {
     setSavingProduct(true)
 
     try {
+      const productSlug = slugify(name)
+      const { data: existingProduct, error: slugLookupError } = await supabase
+        .from('products')
+        .select('id, name')
+        .eq('slug', productSlug)
+        .maybeSingle()
+
+      if (slugLookupError) {
+        setPageError(`Nama produk belum dapat diperiksa: ${slugLookupError.message}`)
+        return
+      }
+
+      if (existingProduct) {
+        setPageError(
+          `Produk dengan nama/slug serupa sudah ada ("${existingProduct.name}"). Jangan buat produk baru untuk setiap motif. Buka produk tersebut, lalu gunakan tombol "Tambah Varian" untuk menambahkan Motif 1, Motif 2, dan seterusnya.`,
+        )
+        return
+      }
+
       const { data: newProduct, error: productError } = await supabase
         .from('products')
         .insert({
           name,
-          slug: slugify(name),
+          slug: productSlug,
           category_id: categoryId || null,
           description: description.trim() || null,
           is_active: true,
@@ -361,10 +412,12 @@ if (movementError) {
         .single()
 
       if (productError || !newProduct) {
+        const duplicateSlug = productError?.code === '23505'
+          || productError?.message?.includes('products_slug_key')
         setPageError(
-          `Produk belum berhasil dibuat: ${
-            productError?.message ?? 'ID produk tidak ditemukan.'
-          }`,
+          duplicateSlug
+            ? 'Produk belum dibuat karena nama/slug sudah dipakai. Gunakan produk yang sudah ada, lalu tambahkan motif lewat tombol "Tambah Varian".'
+            : `Produk belum berhasil dibuat: ${productError?.message ?? 'ID produk tidak ditemukan.'}`,
         )
         return
       }
@@ -697,6 +750,7 @@ async function handlePhotoUpload(
     setEditVariantSku(variant.sku || '')
     setEditVariantPrice(String(variant.price))
     setEditVariantMinimumStock(String(variant.low_stock_threshold))
+    setEditVariantImageFile(null)
     setEditVariantActive(variant.is_active)
     setRestockTarget(null)
     setAddVariantTarget(null)
@@ -724,35 +778,82 @@ async function handlePhotoUpload(
       return
     }
 
+    if (editVariantImageFile && !getVariantImageExtension(editVariantImageFile)) {
+      setPageError('Format foto motif harus JPEG, PNG, atau WebP.')
+      return
+    }
+    if (editVariantImageFile && editVariantImageFile.size > 5 * 1024 * 1024) {
+      setPageError('Ukuran foto motif maksimal 5 MB.')
+      return
+    }
+
     setSavingVariantEdit(true)
     setPageError('')
     setMessage('')
 
+    let uploadedPath: string | null = null
+
     try {
+      if (editVariantImageFile) {
+        const uploaded = await uploadVariantImage(
+          editVariantImageFile,
+          editingVariant.product_id,
+          editingVariant.id,
+        )
+        if (uploaded.error || !uploaded.path) {
+          setPageError(`Foto motif gagal diunggah: ${uploaded.error || 'Lokasi file tidak ditemukan.'}`)
+          return
+        }
+        uploadedPath = uploaded.path
+      }
+
+      const updatePayload = {
+        variant_name: name,
+        sku: editVariantSku.trim() || null,
+        price: numericPrice,
+        low_stock_threshold: threshold,
+        is_active: editVariantActive,
+        ...(uploadedPath ? { variant_image_path: uploadedPath } : {}),
+      }
+
       const { data, error } = await supabase
         .from('product_variants')
-        .update({
-          variant_name: name,
-          sku: editVariantSku.trim() || null,
-          price: numericPrice,
-          low_stock_threshold: threshold,
-          is_active: editVariantActive,
-        })
+        .update(updatePayload)
         .eq('id', editingVariant.id)
         .select('id')
         .maybeSingle()
 
       if (error || !data) {
+        if (uploadedPath) {
+          await supabase.storage.from('product-images').remove([uploadedPath])
+        }
         setPageError(
           `Perubahan varian gagal disimpan: ${error?.message || 'Data tidak berubah atau izin database menolak perubahan.'}`,
         )
         return
       }
 
-      setMessage(`Varian "${name}" berhasil diperbarui.`)
+      if (uploadedPath && editingVariant.variant_image_path) {
+        const { error: oldImageDeleteError } = await supabase.storage
+          .from('product-images')
+          .remove([editingVariant.variant_image_path])
+        if (oldImageDeleteError) {
+          console.warn('Foto motif lama belum dapat dihapus:', oldImageDeleteError)
+        }
+      }
+
+      setMessage(
+        uploadedPath
+          ? `Varian "${name}" dan foto motifnya berhasil diperbarui.`
+          : `Varian "${name}" berhasil diperbarui.`,
+      )
       setEditingVariant(null)
+      setEditVariantImageFile(null)
       setReloadKey((key) => key + 1)
     } catch (error) {
+      if (uploadedPath) {
+        await supabase.storage.from('product-images').remove([uploadedPath])
+      }
       console.error('Gagal mengubah varian:', error)
       setPageError('Perubahan varian gagal disimpan. Silakan coba kembali.')
     } finally {
@@ -780,36 +881,113 @@ async function handlePhotoUpload(
       return
     }
 
+    if (newVariantImageFile && !getVariantImageExtension(newVariantImageFile)) {
+      setPageError('Format foto motif harus JPEG, PNG, atau WebP.')
+      return
+    }
+    if (newVariantImageFile && newVariantImageFile.size > 5 * 1024 * 1024) {
+      setPageError('Ukuran foto motif maksimal 5 MB.')
+      return
+    }
+
     setSavingVariantAdd(true)
     setPageError('')
     setMessage('')
 
-    try {
-      const { error } = await supabase.from('product_variants').insert({
-        product_id: addVariantTarget.id,
-        variant_name: name,
-        sku: newVariantSku.trim() || null,
-        price: numericPrice,
-        stock_quantity: 0,
-        low_stock_threshold: threshold,
-        is_active: true,
-      })
+    let uploadedPath: string | null = null
+    let createdVariantId: string | null = null
 
-      if (error) {
-        setPageError(`Varian baru gagal ditambahkan: ${error.message}`)
+    try {
+      const { data: newVariant, error } = await supabase
+        .from('product_variants')
+        .insert({
+          product_id: addVariantTarget.id,
+          variant_name: name,
+          sku: newVariantSku.trim() || null,
+          price: numericPrice,
+          stock_quantity: 0,
+          low_stock_threshold: threshold,
+          is_active: true,
+        })
+        .select('id')
+        .single()
+
+      if (error || !newVariant) {
+        setPageError(`Varian baru gagal ditambahkan: ${error?.message || 'ID varian tidak ditemukan.'}`)
         return
       }
+      createdVariantId = newVariant.id
 
-      setMessage(`Varian "${name}" berhasil ditambahkan dengan stok awal 0.`)
+      if (newVariantImageFile) {
+        const uploaded = await uploadVariantImage(
+          newVariantImageFile,
+          addVariantTarget.id,
+          newVariant.id,
+        )
+        if (uploaded.error || !uploaded.path) {
+          setPageError(`Varian sudah dibuat dengan stok 0, tetapi foto motif gagal diunggah: ${uploaded.error || 'Lokasi file tidak ditemukan.'} Buka Edit Varian untuk mencoba mengunggah foto lagi.`)
+          setAddVariantTarget(null)
+          setNewVariantName('')
+          setNewVariantSku('')
+          setNewVariantPrice('')
+          setNewVariantMinimumStock('5')
+          setNewVariantImageFile(null)
+          setReloadKey((key) => key + 1)
+          return
+        }
+        uploadedPath = uploaded.path
+
+        const { error: imageSaveError } = await supabase
+          .from('product_variants')
+          .update({ variant_image_path: uploadedPath })
+          .eq('id', newVariant.id)
+
+        if (imageSaveError) {
+          await supabase.storage.from('product-images').remove([uploadedPath])
+          uploadedPath = null
+          setPageError(`Varian sudah dibuat, tetapi foto motif belum tersimpan: ${imageSaveError.message}. Buka Edit Varian untuk mencoba lagi.`)
+          setAddVariantTarget(null)
+          setNewVariantName('')
+          setNewVariantSku('')
+          setNewVariantPrice('')
+          setNewVariantMinimumStock('5')
+          setNewVariantImageFile(null)
+          setReloadKey((key) => key + 1)
+          return
+        }
+      }
+
+      setMessage(
+        newVariantImageFile
+          ? `Varian "${name}" dan foto motif berhasil ditambahkan. Stok awal 0; gunakan Restock untuk menambah stok.`
+          : `Varian "${name}" berhasil ditambahkan dengan stok awal 0.`,
+      )
       setAddVariantTarget(null)
       setNewVariantName('')
       setNewVariantSku('')
       setNewVariantPrice('')
       setNewVariantMinimumStock('5')
+      setNewVariantImageFile(null)
       setReloadKey((key) => key + 1)
     } catch (error) {
+      if (uploadedPath) {
+        await supabase.storage.from('product-images').remove([uploadedPath])
+      }
       console.error('Gagal menambah varian:', error)
-      setPageError('Varian baru gagal ditambahkan. Silakan coba kembali.')
+      setPageError(
+        createdVariantId
+          ? 'Varian sudah dibuat, tetapi proses foto belum selesai. Muat ulang halaman dan periksa varian tersebut.'
+          : 'Varian baru gagal ditambahkan. Silakan coba kembali.',
+      )
+      if (createdVariantId) {
+        setAddVariantTarget(null)
+        setNewVariantName('')
+        setNewVariantSku('')
+        setNewVariantPrice('')
+        setNewVariantMinimumStock('5')
+        setNewVariantImageFile(null)
+        setReloadKey((key) => key + 1)
+      }
     } finally {
       setSavingVariantAdd(false)
     }
@@ -1460,6 +1638,7 @@ async function handlePhotoUpload(
                           setNewVariantSku('')
                           setNewVariantPrice('')
                           setNewVariantMinimumStock('5')
+                          setNewVariantImageFile(null)
                           setEditingVariant(null)
                           setRestockTarget(null)
                           setPageError('')
@@ -1519,6 +1698,15 @@ async function handlePhotoUpload(
                               required
                             />
                           </label>
+                          <label className="admin-field admin-field-full">
+                            <span>Foto motif (JPEG, PNG, WebP; maks. 5 MB)</span>
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              onChange={(event) => setNewVariantImageFile(event.target.files?.[0] ?? null)}
+                            />
+                            <small className="admin-empty-note">Foto ini akan ditampilkan sebagai pilihan motif di halaman pemesanan pelanggan.</small>
+                          </label>
                         </div>
                         <div className="admin-form-actions">
                           <button
@@ -1566,6 +1754,14 @@ async function handlePhotoUpload(
                             key={variant.id}
                           >
                             <div className="admin-variant-main">
+                              {variant.variant_image_path ? (
+                                <img
+                                  className="admin-variant-image-preview"
+                                  src={getProductImageUrl(variant.variant_image_path)}
+                                  alt={`Foto ${variant.variant_name}`}
+                                  loading="lazy"
+                                />
+                              ) : null}
                               <strong>{variant.variant_name}</strong>
                               <span>
                                 {variant.sku || 'Tanpa SKU'} ·{' '}
@@ -1717,6 +1913,24 @@ async function handlePhotoUpload(
                                       required
                                     />
                                   </label>
+                                  <label className="admin-field admin-field-full">
+                                    <span>Ganti foto motif (opsional)</span>
+                                    {editingVariant.variant_image_path ? (
+                                      <img
+                                        className="admin-variant-edit-preview"
+                                        src={getProductImageUrl(editingVariant.variant_image_path)}
+                                        alt={`Foto saat ini: ${editingVariant.variant_name}`}
+                                      />
+                                    ) : (
+                                      <small className="admin-empty-note">Belum ada foto untuk motif ini.</small>
+                                    )}
+                                    <input
+                                      type="file"
+                                      accept="image/jpeg,image/png,image/webp"
+                                      onChange={(event) => setEditVariantImageFile(event.target.files?.[0] ?? null)}
+                                    />
+                                    <small className="admin-empty-note">Kosongkan jika foto saat ini tidak ingin diubah. Maksimal 5 MB.</small>
+                                  </label>
                                   <label className="admin-checkbox-field admin-field-full">
                                     <input
                                       type="checkbox"
@@ -1733,7 +1947,7 @@ async function handlePhotoUpload(
                                   <button
                                     type="button"
                                     className="admin-outline-button"
-                                    onClick={() => setEditingVariant(null)}
+                                    onClick={() => { setEditingVariant(null); setEditVariantImageFile(null) }}
                                     disabled={savingVariantEdit}
                                   >
                                     Batal

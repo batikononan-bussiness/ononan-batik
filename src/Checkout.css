@@ -784,3 +784,89 @@
   }
 }
 
+
+
+/* Pilihan motif bergambar untuk halaman pemesanan */
+.checkout-motif-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 3px;
+}
+.checkout-motif-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  padding: 8px;
+  border: 1px solid #dfcdbb;
+  background: #fffaf4;
+  color: #342319;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.checkout-motif-card:hover:not(:disabled) {
+  border-color: #9a7457;
+}
+.checkout-motif-card.is-selected {
+  border: 2px solid #60432f;
+  padding: 7px;
+  background: #f8f1e9;
+  box-shadow: 0 0 0 2px rgba(96, 67, 47, .08);
+}
+.checkout-motif-card:focus-visible {
+  outline: 2px solid #8d674b;
+  outline-offset: 2px;
+}
+.checkout-motif-card:disabled {
+  cursor: not-allowed;
+  opacity: .62;
+}
+.checkout-motif-card-image,
+.checkout-motif-card-placeholder {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid #e5d9cc;
+}
+.checkout-motif-card-placeholder {
+  align-content: center;
+  justify-items: center;
+  gap: 7px;
+  padding: 8px;
+  background: #f4ece3;
+  color: #60432f;
+  text-align: center;
+}
+.checkout-motif-card-placeholder strong {
+  font-size: 10px;
+  letter-spacing: .12em;
+}
+.checkout-motif-card-placeholder small,
+.checkout-motif-card-stock {
+  color: #88796b;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.checkout-motif-card-name {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.checkout-motif-card-price {
+  color: #4b3223;
+  font-size: 12px;
+}
+.checkout-motif-card-stock {
+  margin-top: auto;
+}
+@media (max-width: 620px) {
+  .checkout-motif-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+}
+@media (max-width: 360px) {
+  .checkout-motif-grid { grid-template-columns: 1fr; }
+}

@@ -1999,3 +1999,43 @@
     grid-row: 3;
   }
 }
+
+
+/* Merapikan tinggi kartu produk katalog */
+.product-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.product-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.product-info h2 {
+  min-height: 2.6em;
+  line-height: 1.3;
+}
+
+/* Menyamakan ruang deskripsi */
+.product-info > p:not(.product-price) {
+  min-height: 3.6em;
+}
+
+/* Menjajarkan harga dan tombol */
+.product-info .product-price {
+  margin-top: auto;
+}
+
+/* Penyesuaian untuk layar kecil */
+@media (max-width: 1000px) {
+  .product-info h2 {
+    min-height: 3.9em;
+  }
+
+  .product-info > p:not(.product-price) {
+    min-height: 3.3em;
+  }
+}

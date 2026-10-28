@@ -779,6 +779,14 @@ function CatalogPage({ bestSeller = false }: { bestSeller?: boolean }) {
             )
 
             const mainImage = images[0]
+            const firstMotifWithImage = variants.find((variant) => variant.variant_image_path)
+            const catalogImageUrl = mainImage
+              ? getProductImageUrl(mainImage.storage_path)
+              : firstMotifWithImage?.variant_image_path
+                ? getProductImageUrl(firstMotifWithImage.variant_image_path)
+                : null
+            const catalogImageAlt = mainImage?.alt_text
+              || (firstMotifWithImage ? `${product.name} — ${firstMotifWithImage.variant_name}` : product.name)
             const canOrder = variants.length > 0 && stock > 0
 
             const priceLabel =
@@ -791,10 +799,10 @@ function CatalogPage({ bestSeller = false }: { bestSeller?: boolean }) {
             return (
               <article className="product-card" key={product.id}>
                 <div className="product-photo">
-                  {mainImage ? (
+                  {catalogImageUrl ? (
                     <img
-                      src={getProductImageUrl(mainImage.storage_path)}
-                      alt={mainImage.alt_text || product.name}
+                      src={catalogImageUrl}
+                      alt={catalogImageAlt}
                       loading="lazy"
                     />
                   ) : (
@@ -1052,20 +1060,48 @@ function OrderPage() {
               </div>
             </div>
 
-            <label className="checkout-field">
-              <span>Varian / motif *</span>
-              <select
-                value={selectedVariant?.id ?? ''}
-                onChange={(event) => { setSelectedVariantId(event.target.value); setQuantity('1'); setSubmitError(null) }}
-                required
-              >
-                {variants.map((variant) => (
-                  <option key={variant.id} value={variant.id} disabled={variant.stock_quantity < 1}>
-                    {variant.variant_name} — {variant.stock_quantity > 0 ? `stok ${variant.stock_quantity}` : 'stok habis'}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="checkout-field">
+              <span>Pilih motif *</span>
+              <div className="checkout-motif-grid" role="group" aria-label="Pilihan motif produk">
+                {variants.map((variant) => {
+                  const isSelected = selectedVariant?.id === variant.id
+                  return (
+                    <button
+                      type="button"
+                      key={variant.id}
+                      className={`checkout-motif-card${isSelected ? ' is-selected' : ''}`}
+                      aria-pressed={isSelected}
+                      disabled={variant.stock_quantity < 1}
+                      onClick={() => {
+                        setSelectedVariantId(variant.id)
+                        setQuantity('1')
+                        setSubmitError(null)
+                      }}
+                    >
+                      {variant.variant_image_path ? (
+                        <img
+                          className="checkout-motif-card-image"
+                          src={getProductImageUrl(variant.variant_image_path)}
+                          alt={`Motif ${variant.variant_name}`}
+                          loading="lazy"
+                        />
+                      ) : (
+                        <span className="checkout-motif-card-placeholder">
+                          <strong>ONONAN BATIK</strong>
+                          <small>Foto motif belum tersedia</small>
+                        </span>
+                      )}
+                      <span className="checkout-motif-card-name">{variant.variant_name}</span>
+                      <strong className="checkout-motif-card-price">{formatRupiah(Number(variant.price))}</strong>
+                      <small className="checkout-motif-card-stock">
+                        {variant.stock_quantity > 0 ? `Stok ${variant.stock_quantity}` : 'Stok habis'}
+                      </small>
+                    </button>
+                  )
+                })}
+              </div>
+              <small className="checkout-field-help">Pilih kartu motif yang gambarnya sesuai dengan kain yang ingin dipesan. Motif tanpa foto akan ditandai sampai admin mengunggah gambarnya.</small>
+            </div>
 
             <div className="checkout-quantity-row">
               <label className="checkout-field">
@@ -1312,7 +1348,15 @@ function CartPage() {
     const mainImage = product ? [...product.images].sort(
       (a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order,
     )[0] : null
-    return { ...line, index, product, variant, mainImage }
+    const cartImageUrl = variant?.variant_image_path
+      ? getProductImageUrl(variant.variant_image_path)
+      : mainImage
+        ? getProductImageUrl(mainImage.storage_path)
+        : null
+    const cartImageAlt = variant?.variant_image_path
+      ? `${product?.name || 'Produk'} — ${variant.variant_name}`
+      : mainImage?.alt_text || product?.name || 'Foto produk'
+    return { ...line, index, product, variant, mainImage, cartImageUrl, cartImageAlt }
   })
 
   const variantTotals = new Map<string, number>()
@@ -1479,7 +1523,7 @@ function CartPage() {
             <div className="customer-cart-list">
               {displayLines.map((line) => (
                 <article className="customer-cart-line" key={`${line.product_id}-${line.variant_id}-${line.requested_size}`}>
-                  {line.mainImage ? <img className="customer-cart-line-image" src={getProductImageUrl(line.mainImage.storage_path)} alt={line.mainImage.alt_text || line.product?.name || 'Foto produk'} /> : <div className="customer-cart-line-image customer-cart-line-placeholder">ONONAN BATIK</div>}
+                  {line.cartImageUrl ? <img className="customer-cart-line-image" src={line.cartImageUrl} alt={line.cartImageAlt} /> : <div className="customer-cart-line-image customer-cart-line-placeholder">ONONAN BATIK</div>}
                   <div className="customer-cart-line-main">
                     <h3>{line.product?.name || 'Produk tidak tersedia'}</h3>
                     <p>{line.product?.category?.name || 'Koleksi Batik'} · {line.variant?.variant_name || 'Varian tidak tersedia'}</p>
