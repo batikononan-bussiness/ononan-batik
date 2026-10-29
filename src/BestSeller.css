@@ -1,0 +1,157 @@
+/* Best Seller public and admin views — warm Ononan Batik palette */
+.public-best-seller-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 24px;
+  margin: 36px 0 72px;
+}
+.public-best-seller-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  border: 1px solid #e3d4c5;
+  background: #fffaf4;
+}
+.public-best-seller-product-photo {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  background: #eee2d6;
+}
+.public-best-seller-product-photo > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.public-best-seller-placeholder,
+.public-best-seller-motif-placeholder {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 18px;
+  color: #75563f;
+  text-align: center;
+  background: #f2e8dc;
+}
+.public-best-seller-placeholder strong { font-size: 11px; letter-spacing: .14em; }
+.public-best-seller-placeholder small { font-size: 12px; }
+.public-best-seller-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 22px;
+}
+.public-best-seller-content h2 {
+  margin: 9px 0 10px;
+  color: #2b1a12;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(22px, 2vw, 29px);
+  font-weight: 400;
+  line-height: 1.25;
+}
+.public-best-seller-count { margin: 0 0 18px; color: #765b46; font-size: 14px; }
+.public-best-seller-motif {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 4px 14px;
+  align-items: center;
+  margin: 4px 0 22px;
+  padding-top: 18px;
+  border-top: 1px solid #e4d6c8;
+}
+.public-best-seller-motif-kicker {
+  grid-column: 1 / -1;
+  margin: 0 0 7px;
+  color: #8a684e;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .13em;
+}
+.public-best-seller-motif > img,
+.public-best-seller-motif-placeholder {
+  grid-row: span 2;
+  width: 88px;
+  height: 88px;
+  object-fit: cover;
+  border: 1px solid #e3d4c5;
+}
+.public-best-seller-motif-placeholder { font-size: 10px; padding: 6px; }
+.public-best-seller-motif > strong { align-self: end; color: #38261b; font-size: 14px; }
+.public-best-seller-motif > small { align-self: start; color: #8a7969; font-size: 12px; }
+.public-best-seller-motif-empty { margin: 4px 0 22px; color: #8a7969; }
+.public-best-seller-content .product-button { margin-top: auto; }
+.checkout-motif-card-photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+}
+.best-seller-motif-badge {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  z-index: 1;
+  padding: 5px 7px;
+  background: #4d3322;
+  color: #fffaf4;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .06em;
+}
+.best-seller-sold-count { color: #80654e; font-size: 11px; line-height: 1.4; }
+.admin-best-seller-list { display: grid; gap: 14px; }
+.admin-best-seller-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid #eadfd4;
+}
+.admin-best-seller-product-image {
+  width: 76px;
+  height: 76px;
+  object-fit: cover;
+  border: 1px solid #e0d1c2;
+  background: #f2e8dc;
+}
+.admin-best-seller-row h3 { margin: 0 0 5px; font-size: 16px; color: #36251a; }
+.admin-best-seller-row p { margin: 3px 0; color: #7d6c5d; font-size: 13px; }
+.admin-best-seller-motif-line { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 10px; }
+.admin-best-seller-motif-line img { width: 42px; height: 42px; object-fit: cover; border: 1px solid #e0d1c2; }
+.admin-best-seller-motif-line strong { color: #4a3221; font-size: 13px; }
+.admin-best-seller-motif-line span { color: #83654d; font-size: 12px; }
+.admin-best-seller-loading { padding: 16px 0; color: #7d6c5d; }
+@media (max-width: 900px) {
+  .public-best-seller-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .public-best-seller-grid { grid-template-columns: 1fr; gap: 16px; margin-top: 22px; }
+  .public-best-seller-content { padding: 18px; }
+  .public-best-seller-motif { grid-template-columns: 76px minmax(0, 1fr); }
+  .public-best-seller-motif > img,
+  .public-best-seller-motif-placeholder { width: 76px; height: 76px; }
+}
+.admin-best-seller-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 0;
+  border-top: 1px solid #eadfd4;
+  color: #36251a;
+  cursor: pointer;
+}
+.admin-best-seller-toggle-row span { display: grid; gap: 5px; }
+.admin-best-seller-toggle-row small { color: #7d6c5d; line-height: 1.5; }
+.admin-best-seller-toggle-row input { width: 20px; height: 20px; accent-color: #60432f; flex: 0 0 auto; }
+@media (max-width: 520px) {
+  .admin-best-seller-row { grid-template-columns: 60px minmax(0, 1fr); gap: 10px; }
+  .admin-best-seller-product-image { width: 60px; height: 60px; }
+}

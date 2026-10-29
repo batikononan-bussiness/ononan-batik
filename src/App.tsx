@@ -20,9 +20,11 @@ import './App.css'
 import './Checkout.css'
 import './OrderEmptyBackground.css'
 import './CustomerReviews.css'
+import './BestSeller.css'
 import { createOnlineOrder, type CreatedOnlineOrder, type OnlinePaymentMethod } from './lib/checkout'
 import { cancelOnlineOrder, fetchOnlineOrderStatus, fetchCustomerOrderReview, submitCustomerOrderReview, type CustomerOrderReviewStatus, type OnlineOrderStatus } from './lib/orderTracking'
 import { DEFAULT_PUBLIC_BUSINESS_PROFILE, fetchPublicBusinessProfile } from './lib/storeSettings'
+import { fetchBestSellerStats, fetchPublicSoldCountVisibility, getTopBestSellerProducts, type BestSellerStat } from './lib/bestSellers'
 
 
 import {
@@ -612,45 +614,49 @@ function formatRupiah(value: number) {
 
 function CatalogPage({ bestSeller = false }: { bestSeller?: boolean }) {
   const [products, setProducts] = useState<CatalogProduct[]>([])
-  const [loading, setLoading] = useState(!bestSeller)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [bestSellerError, setBestSellerError] = useState<string | null>(null)
+  const [bestSellerStats, setBestSellerStats] = useState<BestSellerStat[]>([])
+  const [showSoldCount, setShowSoldCount] = useState(true)
 
   useEffect(() => {
     let cancelled = false
 
-    if (bestSeller) {
-      setProducts([])
+    async function loadCatalogAndBestSellers() {
+      setLoading(true)
       setError(null)
-      setLoading(false)
-
-      return () => {
-        cancelled = true
+      setBestSellerError(null)
+      try {
+        const [productResult, statsResult, soldCountVisibility] = await Promise.all([
+          bestSeller
+            ? Promise.resolve({ products: [] as CatalogProduct[], error: null as string | null })
+            : fetchPublicProducts(),
+          fetchBestSellerStats(),
+          fetchPublicSoldCountVisibility(),
+        ])
+        if (cancelled) return
+        setProducts(productResult.products)
+        setError(productResult.error)
+        setBestSellerStats(statsResult.stats)
+        setBestSellerError(statsResult.error)
+        setShowSoldCount(soldCountVisibility)
+      } catch (err: unknown) {
+        if (cancelled) return
+        console.error('Gagal memuat katalog/best seller:', err)
+        if (bestSeller) setBestSellerError('Data best seller belum dapat dimuat. Pastikan SQL best seller sudah dijalankan di Supabase.')
+        else setError('Katalog belum dapat dimuat.')
+      } finally {
+        if (!cancelled) setLoading(false)
       }
     }
 
-    setLoading(true)
-    setError(null)
-
-    fetchPublicProducts()
-      .then(({ products, error }) => {
-        if (cancelled) return
-
-        setProducts(products)
-        setError(error)
-        setLoading(false)
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return
-
-        console.error('Gagal memuat katalog:', err)
-        setError('Katalog belum dapat dimuat.')
-        setLoading(false)
-      })
-
-    return () => {
-      cancelled = true
-    }
+    void loadCatalogAndBestSellers()
+    return () => { cancelled = true }
   }, [bestSeller])
+
+  const bestSellerProducts = getTopBestSellerProducts(bestSellerStats)
+  const bestSellerProductIds = new Set(bestSellerProducts.map((product) => product.product_id))
 
   // Kelompokkan produk berdasarkan kategori yang dipilih admin.
   // Produk tanpa kategori tetap ditampilkan dalam kelompok tersendiri.
@@ -689,18 +695,59 @@ function CatalogPage({ bestSeller = false }: { bestSeller?: boolean }) {
         </p>
       </section>
 
-      {bestSeller ? (
+      {loading ? (
         <section className="catalog-state" role="status">
-          <h2>Koleksi best seller sedang dipersiapkan.</h2>
-          <p>
-            Produk terlaris akan ditampilkan setelah sistem transaksi
-            selesai dibuat dan memiliki data penjualan yang valid.
-          </p>
+          <h2>{bestSeller ? 'Memuat koleksi terlaris...' : 'Memuat koleksi batik...'}</h2>
+          <p>Sedang mengambil data produk dan penjualan yang valid.</p>
         </section>
-      ) : loading ? (
+      ) : bestSeller ? bestSellerError ? (
+        <section className="catalog-state" role="alert">
+          <h2>Best seller belum dapat dimuat.</h2>
+          <p>Pastikan SQL best seller sudah dijalankan di Supabase.</p>
+          <small>{bestSellerError}</small>
+        </section>
+      ) : bestSellerProducts.length === 0 ? (
         <section className="catalog-state" role="status">
-          <h2>Memuat koleksi batik...</h2>
-          <p>Sedang mengambil data produk dari database.</p>
+          <h2>Belum ada produk terlaris.</h2>
+          <p>Produk akan muncul setelah ada transaksi lunas yang diakui dalam laporan penjualan.</p>
+        </section>
+      ) : (
+        <section className="public-best-seller-grid" aria-label="Tiga produk terlaris">
+          {bestSellerProducts.map((seller, index) => {
+            const productImagePath = seller.product_image_path || seller.topVariant?.variant_image_path || null
+            return (
+              <article className="public-best-seller-card" key={seller.product_id}>
+                <div className="public-best-seller-product-photo">
+                  {productImagePath ? (
+                    <img src={getProductImageUrl(productImagePath)} alt={seller.product_name} loading="lazy" />
+                  ) : (
+                    <div className="public-best-seller-placeholder"><strong>ONONAN BATIK</strong><small>Foto produk belum tersedia</small></div>
+                  )}
+                  <span className="best-seller-label">TOP {index + 1} · BEST SELLER</span>
+                </div>
+                <div className="public-best-seller-content">
+                  <span className="product-category">PRODUK TERLARIS</span>
+                  <h2>{seller.product_name}</h2>
+                  {showSoldCount && <p className="public-best-seller-count">Terjual {seller.product_total_sold.toLocaleString('id-ID')} unit</p>}
+                  {seller.topVariant ? (
+                    <div className="public-best-seller-motif">
+                      <p className="public-best-seller-motif-kicker">MOTIF TERLARIS</p>
+                      {seller.topVariant.variant_image_path ? (
+                        <img src={getProductImageUrl(seller.topVariant.variant_image_path)} alt={`${seller.product_name} — ${seller.topVariant.variant_name}`} loading="lazy" />
+                      ) : (
+                        <div className="public-best-seller-motif-placeholder">Foto motif belum tersedia</div>
+                      )}
+                      <strong>{seller.topVariant.variant_name}</strong>
+                      {showSoldCount && <small>Terjual {seller.topVariant.variant_total_sold.toLocaleString('id-ID')} unit</small>}
+                    </div>
+                  ) : <p className="public-best-seller-motif-empty">Motif terlaris belum tersedia.</p>}
+                  <Link className="button button-primary product-button" to={`/pesan?produk=${encodeURIComponent(seller.product_id)}`}>
+                    Pilih Motif <span aria-hidden="true">→</span>
+                  </Link>
+                </div>
+              </article>
+            )
+          })}
         </section>
       ) : error ? (
         <section className="catalog-state" role="alert">
@@ -812,11 +859,11 @@ function CatalogPage({ bestSeller = false }: { bestSeller?: boolean }) {
                     </div>
                   )}
 
-                  {product.is_featured && (
-                    <span className="best-seller-label">
-                      PRODUK UNGGULAN
-                    </span>
-                  )}
+                  {bestSellerProductIds.has(product.id) ? (
+                    <span className="best-seller-label">BEST SELLER</span>
+                  ) : product.is_featured ? (
+                    <span className="best-seller-label">PRODUK UNGGULAN</span>
+                  ) : null}
                 </div>
 
                 <div className="product-info">
@@ -886,6 +933,20 @@ function OrderPage() {
   const [selectedVariantId, setSelectedVariantId] = useState('')
   const [quantity, setQuantity] = useState('1')
   const [requestedSize, setRequestedSize] = useState('')
+  const [bestSellerStats, setBestSellerStats] = useState<BestSellerStat[]>([])
+  const [showSoldCount, setShowSoldCount] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    Promise.all([fetchBestSellerStats(), fetchPublicSoldCountVisibility()])
+      .then(([statsResult, soldCountVisibility]) => {
+        if (!active) return
+        setBestSellerStats(statsResult.stats)
+        setShowSoldCount(soldCountVisibility)
+      })
+      .catch((err: unknown) => console.warn('Status best seller belum dapat dimuat:', err))
+    return () => { active = false }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -926,7 +987,35 @@ function OrderPage() {
     return () => { cancelled = true }
   }, [productId])
 
-  const variants = product?.variants.filter((variant) => variant.is_active) ?? []
+  const activeVariants = product?.variants.filter((variant) => variant.is_active) ?? []
+  // Promote only the configured top-selling motifs. All remaining motifs keep
+  // the admin's creation order supplied by the catalog query.
+  const soldMotifsForProduct = product
+    ? bestSellerStats
+        .filter((item) => item.product_id === product.id && item.variant_total_sold > 0)
+        .sort((a, b) => b.variant_total_sold - a.variant_total_sold
+          || a.variant_name.localeCompare(b.variant_name, 'id')
+          || a.variant_id.localeCompare(b.variant_id))
+    : []
+  // Kuota label BEST SELLER diatur untuk masing-masing produk dari menu Produk & Stok.
+  // Nilai tetap dibatasi 1–10; hanya motif yang benar-benar pernah terjual yang diberi label.
+  const productMotifBadgeCount = Math.max(
+    1,
+    Math.min(10, Math.floor(Number(product?.best_seller_motif_badge_count) || 1)),
+  )
+  const topMotifRanks = new Map<string, number>(
+    soldMotifsForProduct
+      .slice(0, productMotifBadgeCount)
+      .map((item, index): [string, number] => [item.variant_id, index]),
+  )
+  const variants = [...activeVariants].sort((a, b) => {
+    const aRank = topMotifRanks.get(a.id)
+    const bRank = topMotifRanks.get(b.id)
+    if (aRank !== undefined && bRank !== undefined) return aRank - bRank
+    if (aRank !== undefined) return -1
+    if (bRank !== undefined) return 1
+    return 0
+  })
   const selectedVariant = variants.find((variant) => variant.id === selectedVariantId)
     ?? variants.find((variant) => variant.stock_quantity > 0)
     ?? null
@@ -1065,6 +1154,7 @@ function OrderPage() {
               <div className="checkout-motif-grid" role="group" aria-label="Pilihan motif produk">
                 {variants.map((variant) => {
                   const isSelected = selectedVariant?.id === variant.id
+                  const motifStat = bestSellerStats.find((item) => item.variant_id === variant.id)
                   return (
                     <button
                       type="button"
@@ -1078,21 +1168,27 @@ function OrderPage() {
                         setSubmitError(null)
                       }}
                     >
-                      {variant.variant_image_path ? (
-                        <img
-                          className="checkout-motif-card-image"
-                          src={getProductImageUrl(variant.variant_image_path)}
-                          alt={`Motif ${variant.variant_name}`}
-                          loading="lazy"
-                        />
-                      ) : (
-                        <span className="checkout-motif-card-placeholder">
-                          <strong>ONONAN BATIK</strong>
-                          <small>Foto motif belum tersedia</small>
-                        </span>
-                      )}
+                      <span className="checkout-motif-card-photo">
+                        {variant.variant_image_path ? (
+                          <img
+                            className="checkout-motif-card-image"
+                            src={getProductImageUrl(variant.variant_image_path)}
+                            alt={`Motif ${variant.variant_name}`}
+                            loading="lazy"
+                          />
+                        ) : (
+                          <span className="checkout-motif-card-placeholder">
+                            <strong>ONONAN BATIK</strong>
+                            <small>Foto motif belum tersedia</small>
+                          </span>
+                        )}
+                        {topMotifRanks.has(variant.id) && <span className="best-seller-motif-badge">BEST SELLER</span>}
+                      </span>
                       <span className="checkout-motif-card-name">{variant.variant_name}</span>
                       <strong className="checkout-motif-card-price">{formatRupiah(Number(variant.price))}</strong>
+                      {showSoldCount && (motifStat?.variant_total_sold ?? 0) > 0 && (
+                        <small className="best-seller-sold-count">Terjual {motifStat?.variant_total_sold.toLocaleString('id-ID')}</small>
+                      )}
                       <small className="checkout-motif-card-stock">
                         {variant.stock_quantity > 0 ? `Stok ${variant.stock_quantity}` : 'Stok habis'}
                       </small>

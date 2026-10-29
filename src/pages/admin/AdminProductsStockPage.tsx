@@ -44,6 +44,7 @@ type Product = {
   category_id: string | null
   is_active: boolean
   is_featured: boolean
+  best_seller_motif_badge_count: number
   images: ProductImage[]
   variants: ProductVariant[]
 }
@@ -126,6 +127,7 @@ const [editingProduct, setEditingProduct] = useState<Product | null>(null)
 const [editProductName, setEditProductName] = useState('')
 const [editCategoryId, setEditCategoryId] = useState('')
 const [editDescription, setEditDescription] = useState('')
+const [editProductBestSellerMotifCount, setEditProductBestSellerMotifCount] = useState('1')
 const [editProductActive, setEditProductActive] = useState(true)
 const [savingProductEdit, setSavingProductEdit] = useState(false)
 
@@ -157,6 +159,7 @@ const [historyError, setHistoryError] = useState('')
   const [productName, setProductName] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [description, setDescription] = useState('')
+  const [newProductBestSellerMotifCount, setNewProductBestSellerMotifCount] = useState('1')
   const [variantName, setVariantName] = useState('Default')
   const [sku, setSku] = useState('')
   const [price, setPrice] = useState('')
@@ -218,7 +221,7 @@ const [historyError, setHistoryError] = useState('')
             supabase
               .from('products')
               .select(
-                'id, name, slug, description, category_id, is_active, is_featured',
+                'id, name, slug, description, category_id, is_active, is_featured, best_seller_motif_badge_count',
               )
               .order('created_at', { ascending: false }),
 
@@ -356,6 +359,7 @@ if (movementError) {
     const numericPrice = Number(price)
     const stock = Number(initialStock)
     const threshold = Number(minimumStock)
+    const bestSellerMotifCount = Number(newProductBestSellerMotifCount)
     const name = productName.trim()
     const variant = variantName.trim() || 'Default'
 
@@ -368,10 +372,13 @@ if (movementError) {
       !Number.isInteger(stock) ||
       stock < 0 ||
       !Number.isInteger(threshold) ||
-      threshold < 0
+      threshold < 0 ||
+      !Number.isInteger(bestSellerMotifCount) ||
+      bestSellerMotifCount < 1 ||
+      bestSellerMotifCount > 10
     ) {
       setPageError(
-        'Periksa nama produk, harga, stok awal, dan batas minimum stok.',
+        'Periksa nama produk, harga, stok awal, batas minimum stok, dan jumlah label Best Seller (1–10).',
       )
       return
     }
@@ -407,6 +414,7 @@ if (movementError) {
           description: description.trim() || null,
           is_active: true,
           is_featured: false,
+          best_seller_motif_badge_count: bestSellerMotifCount,
         })
         .select('id')
         .single()
@@ -471,6 +479,7 @@ if (movementError) {
       setProductName('')
       setCategoryId('')
       setDescription('')
+      setNewProductBestSellerMotifCount('1')
       setVariantName('Default')
       setSku('')
       setPrice('')
@@ -654,6 +663,7 @@ async function handlePhotoUpload(
     setEditProductName(product.name)
     setEditCategoryId(product.category_id || '')
     setEditDescription(product.description || '')
+    setEditProductBestSellerMotifCount(String(product.best_seller_motif_badge_count ?? 1))
     setEditProductActive(product.is_active)
     setEditingVariant(null)
     setAddVariantTarget(null)
@@ -703,8 +713,13 @@ async function handlePhotoUpload(
 
     const name = editProductName.trim()
     const slug = slugify(name)
+    const bestSellerMotifCount = Number(editProductBestSellerMotifCount)
     if (!name || !slug) {
       setPageError('Nama produk wajib diisi dengan benar.')
+      return
+    }
+    if (!Number.isInteger(bestSellerMotifCount) || bestSellerMotifCount < 1 || bestSellerMotifCount > 10) {
+      setPageError('Jumlah label motif Best Seller harus berupa bilangan bulat dari 1 sampai 10.')
       return
     }
 
@@ -721,6 +736,7 @@ async function handlePhotoUpload(
           category_id: editCategoryId || null,
           description: editDescription.trim() || null,
           is_active: editProductActive,
+          best_seller_motif_badge_count: bestSellerMotifCount,
         })
         .eq('id', editingProduct.id)
         .select('id')
@@ -1369,6 +1385,20 @@ async function handlePhotoUpload(
               />
             </label>
 
+            <label className="admin-field">
+              <span>Jumlah motif berlabel BEST SELLER</span>
+              <input
+                type="number"
+                min="1"
+                max="10"
+                step="1"
+                value={newProductBestSellerMotifCount}
+                onChange={(event) => setNewProductBestSellerMotifCount(event.target.value)}
+                required
+              />
+              <small>Pengaturan ini khusus untuk produk ini. Label hanya tampil pada motif yang sudah terjual minimal 1 unit.</small>
+            </label>
+
             <label className="admin-field admin-field-full">
               <span>Deskripsi produk</span>
               <textarea
@@ -1438,6 +1468,7 @@ async function handlePhotoUpload(
                         <p>
                           {product.description || 'Belum ada deskripsi'}
                         </p>
+                        <small>Kuota label BEST SELLER: {product.best_seller_motif_badge_count ?? 1} motif</small>
                       </div>
 
                       <div className="admin-inventory-heading-actions">
@@ -1503,6 +1534,19 @@ async function handlePhotoUpload(
                             value={editDescription}
                             onChange={(event) => setEditDescription(event.target.value)}
                           />
+                        </label>
+                        <label className="admin-field">
+                          <span>Jumlah motif berlabel BEST SELLER</span>
+                          <input
+                            type="number"
+                            min="1"
+                            max="10"
+                            step="1"
+                            value={editProductBestSellerMotifCount}
+                            onChange={(event) => setEditProductBestSellerMotifCount(event.target.value)}
+                            required
+                          />
+                          <small>Atur khusus untuk {product.name}. Hanya motif dengan penjualan minimal 1 unit yang diberi label.</small>
                         </label>
                         <label className="admin-checkbox-field admin-field-full">
                           <input

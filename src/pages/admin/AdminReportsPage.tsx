@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabaseClient'
 import AdminSidebar from './AdminSidebar'
 import './Admin.css'
 import './AdminReports.css'
+import AdminBestSellersPanel from './AdminBestSellersPanel'
 
 type ReportPeriod = 'week' | 'month' | 'year'
 
@@ -536,6 +537,8 @@ export default function AdminReportsPage() {
         </header>
 
         {error && <div className="admin-data-warning" role="alert">{error}</div>}
+
+        <AdminBestSellersPanel />
 
         {loading ? (
           <section className="admin-report-panel"><div className="admin-report-empty">Memuat laporan penjualan...</div></section>

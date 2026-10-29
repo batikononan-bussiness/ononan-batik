@@ -8,6 +8,8 @@ import {
 import AdminSidebar from './AdminSidebar'
 import './Admin.css'
 import './AdminSettings.css'
+import AdminBestSellerSettings from './AdminBestSellerSettings'
+import '../../BestSeller.css'
 
 type BackupTableName = 'orders' | 'order_items' | 'payments' | 'stock_movements' | 'order_status_history'
 type BackupTables = Record<BackupTableName, Record<string, unknown>[]>
@@ -402,6 +404,7 @@ const exportedAt =
 
         <div className="admin-settings-grid" style={{ marginTop: 22 }}>
           <div className="admin-settings-column">
+            <AdminBestSellerSettings userId={userId} />
             <section className="admin-settings-card">
               <p className="admin-eyebrow">INFORMASI PUBLIK</p>
               <h2>Profil dan kontak toko</h2>
