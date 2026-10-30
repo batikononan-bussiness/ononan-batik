@@ -1,4 +1,5 @@
 
+import GlobalLoadingOverlay from './components/GlobalLoadingOverlay'
 import AdminTransactionsPage from './pages/admin/AdminTransactionsPage'
 import AdminProductsStockPage from './pages/admin/AdminProductsStockPage'
 import AdminLoginPage from './pages/admin/AdminLoginPage'
@@ -2192,7 +2193,8 @@ function AppRoutes() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AppRoutes />
-    </BrowserRouter>
+  <GlobalLoadingOverlay />
+  <AppRoutes />
+</BrowserRouter>
   )
 }
