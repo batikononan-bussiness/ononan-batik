@@ -1,8 +1,8 @@
-/* Indikator perubahan KPI dashboard */
+/* Indikator perubahan KPI dashboard — ikon dipusatkan secara konsisten */
 .admin-stat-trend {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin-top: 10px;
   font-size: 11px;
   font-weight: 700;
@@ -10,14 +10,25 @@
 }
 
 .admin-stat-trend-symbol {
-  display: inline-grid;
-  place-items: center;
-  width: 19px;
-  height: 19px;
-  flex: 0 0 19px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
-  font-size: 13px;
-  font-weight: 800;
+  text-align: center;
+  text-indent: 0;
+  line-height: 1;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
 }
 
 .admin-stat-trend.positive { color: #287344; }
@@ -32,4 +43,17 @@
   color: var(--admin-muted, #88796b);
   font-size: 10px;
   line-height: 1.6;
+}
+
+@media (max-width: 640px) {
+  .admin-stat-trend {
+    gap: 6px;
+  }
+
+  .admin-stat-trend-symbol {
+    flex-basis: 26px;
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+  }
 }

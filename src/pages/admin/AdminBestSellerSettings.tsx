@@ -17,7 +17,7 @@ export default function AdminBestSellerSettings({ userId }: { userId: string }) 
           .maybeSingle()
         if (!active) return
         if (error) {
-          setFeedback({ kind: 'error', text: `Pengaturan Best Seller gagal dimuat: ${error.message}` })
+          setFeedback({ kind: 'error', text: `Pengaturan jumlah terjual gagal dimuat: ${error.message}` })
         } else if (data) {
           const value = data.setting_value as unknown
           if (typeof value === 'boolean') setEnabled(value)
@@ -27,7 +27,7 @@ export default function AdminBestSellerSettings({ userId }: { userId: string }) 
           }
         }
       } catch (error: unknown) {
-        if (active) setFeedback({ kind: 'error', text: error instanceof Error ? error.message : 'Pengaturan gagal dimuat.' })
+        if (active) setFeedback({ kind: 'error', text: error instanceof Error ? error.message : 'Pengaturan jumlah terjual gagal dimuat.' })
       } finally {
         if (active) setLoading(false)
       }
@@ -55,9 +55,9 @@ export default function AdminBestSellerSettings({ userId }: { userId: string }) 
         },
       ], { onConflict: 'setting_key' })
       if (error) throw new Error(error.message)
-      setFeedback({ kind: 'success', text: 'Pengaturan Best Seller berhasil disimpan. Muat ulang halaman pelanggan untuk melihat perubahan.' })
+      setFeedback({ kind: 'success', text: 'Pengaturan jumlah terjual berhasil disimpan. Muat ulang halaman pelanggan untuk melihat perubahan.' })
     } catch (error: unknown) {
-      setFeedback({ kind: 'error', text: `Pengaturan belum tersimpan: ${error instanceof Error ? error.message : 'Terjadi kesalahan.'}` })
+      setFeedback({ kind: 'error', text: `Pengaturan jumlah terjual belum tersimpan: ${error instanceof Error ? error.message : 'Terjadi kesalahan.'}` })
     } finally {
       setSaving(false)
     }
@@ -66,8 +66,8 @@ export default function AdminBestSellerSettings({ userId }: { userId: string }) 
   return (
     <section className="admin-settings-card">
       <p className="admin-eyebrow">TAMPILAN KATALOG</p>
-      <h2>Pengaturan Best Seller</h2>
-      <p className="admin-settings-description">Atur apakah jumlah terjual ingin ditampilkan kepada pelanggan. Jumlah motif yang diberi label BEST SELLER diatur secara terpisah pada masing-masing produk melalui menu Produk & Stok. Halaman Best Seller utama tetap menampilkan satu motif terlaris untuk setiap produk.</p>
+      <h2>Tampilan Jumlah Terjual</h2>
+      <p className="admin-settings-description">Atur apakah jumlah unit terjual ditampilkan kepada pelanggan pada katalog dan pilihan motif. Pengaturan ini hanya menyembunyikan atau menampilkan angka penjualan; perhitungan dan label Best Seller tetap berjalan otomatis.</p>
       {loading ? <p>Memuat pengaturan...</p> : (
         <>
           <label className="admin-best-seller-toggle-row">

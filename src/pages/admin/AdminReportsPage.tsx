@@ -71,6 +71,25 @@ type BestSeller = {
   quantity: number
 }
 
+const REPORT_PIE_COLORS = ['#60402D', '#8A6247', '#B18B6A', '#D0B69B', '#9B806A', '#D9C9B8']
+
+function createPieSlicePath(
+  centerX: number,
+  centerY: number,
+  radius: number,
+  startAngle: number,
+  endAngle: number,
+) {
+  const toRadians = (degrees: number) => (degrees * Math.PI) / 180
+  const startX = centerX + radius * Math.cos(toRadians(startAngle))
+  const startY = centerY + radius * Math.sin(toRadians(startAngle))
+  const endX = centerX + radius * Math.cos(toRadians(endAngle))
+  const endY = centerY + radius * Math.sin(toRadians(endAngle))
+  const largeArcFlag = endAngle - startAngle > 180 ? 1 : 0
+
+  return `M ${centerX} ${centerY} L ${startX} ${startY} A ${radius} ${radius} 0 ${largeArcFlag} 1 ${endX} ${endY} Z`
+}
+
 type TrendTone = 'positive' | 'negative' | 'neutral'
 type TrendInfo = { symbol: string; text: string; tone: TrendTone }
 
@@ -86,6 +105,7 @@ type ReportData = {
   comparisonLabel: string
   salesSeries: SalesPoint[]
   bestSellers: BestSeller[]
+  bestSellerOthersQuantity: number
   rangeLabel: string
 }
 
@@ -396,10 +416,14 @@ export default function AdminReportsPage() {
           sellerTotals.set(name, (sellerTotals.get(name) ?? 0) + (Number(item.quantity) || 0))
         }
 
-        const bestSellers = [...sellerTotals.entries()]
+        const rankedSellers = [...sellerTotals.entries()]
           .map(([name, quantity]) => ({ name, quantity }))
+          .filter((seller) => seller.quantity > 0)
           .sort((a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name, 'id'))
-          .slice(0, 5)
+        const bestSellers = rankedSellers.slice(0, 5)
+        const bestSellerOthersQuantity = rankedSellers
+          .slice(5)
+          .reduce((total, seller) => total + seller.quantity, 0)
 
         if (!active) return
         setReport({
@@ -414,6 +438,7 @@ export default function AdminReportsPage() {
           comparisonLabel: getComparisonLabel(period),
           salesSeries,
           bestSellers,
+          bestSellerOthersQuantity,
           rangeLabel: getRangeLabel(period, now),
         })
       } catch (loadError) {
@@ -511,7 +536,49 @@ export default function AdminReportsPage() {
   }
 
   const largestSalesPoint = Math.max(0, ...(report?.salesSeries.map((point) => point.total) ?? []))
-  const largestSellerCount = Math.max(0, ...(report?.bestSellers.map((seller) => seller.quantity) ?? []))
+  const salesChartSize = { width: 760, height: 280, left: 72, right: 20, top: 20, bottom: 42 }
+  const salesPlotWidth = salesChartSize.width - salesChartSize.left - salesChartSize.right
+  const salesPlotHeight = salesChartSize.height - salesChartSize.top - salesChartSize.bottom
+  const salesChartSeries = report?.salesSeries ?? []
+  const salesChartScaleMax = Math.max(largestSalesPoint, 1)
+  const salesChartCoordinates = salesChartSeries.map((point, index) => ({
+    ...point,
+    x: salesChartSize.left + (salesChartSeries.length <= 1
+      ? salesPlotWidth / 2
+      : (index / (salesChartSeries.length - 1)) * salesPlotWidth),
+    y: salesChartSize.top + ((salesChartScaleMax - point.total) / salesChartScaleMax) * salesPlotHeight,
+  }))
+  const salesLinePath = salesChartCoordinates
+    .map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`)
+    .join(' ')
+  const salesAreaPath = salesChartCoordinates.length > 1
+    ? `${salesLinePath} L ${salesChartCoordinates[salesChartCoordinates.length - 1].x} ${salesChartSize.height - salesChartSize.bottom} L ${salesChartCoordinates[0].x} ${salesChartSize.height - salesChartSize.bottom} Z`
+    : ''
+  const salesAxisTicks = Array.from({ length: 5 }, (_, index) => ({
+    value: salesChartScaleMax * (1 - index / 4),
+    y: salesChartSize.top + (salesPlotHeight * index) / 4,
+  }))
+  const salesLabelStep = Math.max(1, Math.ceil(salesChartSeries.length / 7))
+
+  const pieEntries = [
+    ...(report?.bestSellers ?? []).filter((seller) => seller.quantity > 0),
+    ...((report?.bestSellerOthersQuantity ?? 0) > 0
+      ? [{ name: 'Produk lainnya', quantity: report?.bestSellerOthersQuantity ?? 0 }]
+      : []),
+  ]
+  const pieTotalUnits = pieEntries.reduce((total, seller) => total + seller.quantity, 0)
+  let nextPieAngle = -90
+  const pieSlices = pieEntries.map((seller, index) => {
+    const startAngle = nextPieAngle
+    const endAngle = startAngle + (pieTotalUnits > 0 ? (seller.quantity / pieTotalUnits) * 360 : 0)
+    nextPieAngle = endAngle
+    return {
+      ...seller,
+      color: REPORT_PIE_COLORS[index % REPORT_PIE_COLORS.length],
+      startAngle,
+      endAngle,
+    }
+  })
 
   return (
     <main className="admin-shell">
@@ -592,63 +659,119 @@ export default function AdminReportsPage() {
               </article>
             </section>
 
-            <section className="admin-report-panel">
-              <div className="admin-report-panel-heading">
-                <div>
-                  <h2>Grafik Penjualan</h2>
-                  <p>{period === 'week' ? 'Total penjualan per hari selama 7 hari terakhir.' : period === 'month' ? 'Total penjualan per hari pada bulan berjalan.' : 'Total penjualan per bulan pada tahun berjalan.'}</p>
-                </div>
-                <span className="admin-report-count-note">{report.rangeLabel}</span>
-              </div>
-
-              {report.salesSeries.length > 0 && largestSalesPoint > 0 ? (
-                <div className="admin-report-chart-scroll">
-                  <div className="admin-report-chart" style={{ minWidth: `${Math.max(report.salesSeries.length * 32, 320)}px` }} role="img" aria-label="Grafik total penjualan menurut periode">
-                    {report.salesSeries.map((point) => {
-                      const height = largestSalesPoint > 0 ? (point.total / largestSalesPoint) * 100 : 0
-                      return (
-                        <div className="admin-report-chart-column" key={point.key} title={`${point.label}: ${formatRupiah(point.total)}`}>
-                          <span className="admin-report-chart-value">{point.total > 0 ? new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 }).format(point.total) : ''}</span>
-                          <div className="admin-report-chart-track">
-                            <div className={`admin-report-chart-bar ${point.total === 0 ? 'empty' : ''}`} style={{ height: `${height}%` }} />
-                          </div>
-                          <span className="admin-report-chart-label">{point.label}</span>
-                        </div>
-                      )
-                    })}
+            <div className="admin-report-charts-grid">
+              <section className="admin-report-panel admin-report-sales-panel">
+                <div className="admin-report-panel-heading">
+                  <div>
+                    <h2>Grafik Penjualan</h2>
+                    <p>{period === 'week' ? 'Total penjualan per hari selama 7 hari terakhir.' : period === 'month' ? 'Total penjualan per hari pada bulan berjalan.' : 'Total penjualan per bulan pada tahun berjalan.'}</p>
                   </div>
+                  <span className="admin-report-count-note">{report.rangeLabel}</span>
                 </div>
-              ) : (
-                <div className="admin-report-empty">Belum ada penjualan lunas pada periode ini.</div>
-              )}
-            </section>
 
-            <section className="admin-report-panel">
-              <div className="admin-report-panel-heading">
-                <div>
-                  <h2>Produk Terlaris</h2>
-                  <p>Diurutkan berdasarkan jumlah unit yang terjual pada periode terpilih.</p>
+                {report.salesSeries.length > 0 && largestSalesPoint > 0 ? (
+                  <div className="admin-report-line-chart-wrap">
+                    <svg
+                      className="admin-report-line-chart"
+                      viewBox={`0 0 ${salesChartSize.width} ${salesChartSize.height}`}
+                      role="img"
+                      aria-label="Grafik garis total penjualan menurut periode"
+                      preserveAspectRatio="xMidYMid meet"
+                    >
+                      <defs>
+                        <linearGradient id="admin-report-sales-gradient" x1="0" x2="0" y1="0" y2="1">
+                          <stop offset="0%" stopColor="#9b7657" stopOpacity="0.55" />
+                          <stop offset="100%" stopColor="#9b7657" stopOpacity="0.02" />
+                        </linearGradient>
+                      </defs>
+                      <title>Grafik Penjualan</title>
+                      <desc>Tren total penjualan untuk {report.rangeLabel}, dihitung dari transaksi lunas yang tidak dibatalkan dan tidak dikecualikan.</desc>
+                      {salesAxisTicks.map((tick, index) => (
+                        <g key={`sales-tick-${index}`}>
+                          <line
+                            x1={salesChartSize.left}
+                            x2={salesChartSize.width - salesChartSize.right}
+                            y1={tick.y}
+                            y2={tick.y}
+                            className="admin-report-line-gridline"
+                          />
+                          <text x={salesChartSize.left - 10} y={tick.y + 4} textAnchor="end" className="admin-report-line-axis-label">
+                            Rp {new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 }).format(tick.value)}
+                          </text>
+                        </g>
+                      ))}
+                      {salesAreaPath && <path d={salesAreaPath} className="admin-report-line-area" />}
+                      {salesLinePath && <path d={salesLinePath} className="admin-report-line-path" />}
+                      {salesChartCoordinates.map((point, index) => (
+                        <g key={point.key}>
+                          <circle cx={point.x} cy={point.y} r={point.total > 0 ? 4.5 : 2.5} className="admin-report-line-point">
+                            <title>{point.label}: {formatRupiah(point.total)}</title>
+                          </circle>
+                          {(index === 0 || index === salesChartCoordinates.length - 1 || index % salesLabelStep === 0) && (
+                            <text
+                              x={point.x}
+                              y={salesChartSize.height - 13}
+                              textAnchor="middle"
+                              className="admin-report-line-axis-label"
+                            >
+                              {point.label}
+                            </text>
+                          )}
+                        </g>
+                      ))}
+                    </svg>
+                  </div>
+                ) : (
+                  <div className="admin-report-empty">Belum ada penjualan lunas pada periode ini.</div>
+                )}
+              </section>
+
+              <section className="admin-report-panel admin-report-sellers-panel">
+                <div className="admin-report-panel-heading">
+                  <div>
+                    <h2>Produk Terlaris</h2>
+                    <p>Komposisi unit produk yang terjual pada periode terpilih.</p>
+                  </div>
+                  <span className="admin-report-count-note">{pieTotalUnits.toLocaleString('id-ID')} unit</span>
                 </div>
-              </div>
-              {report.bestSellers.length > 0 ? (
-                <div className="admin-report-best-sellers">
-                  {report.bestSellers.map((seller, index) => (
-                    <div className="admin-report-best-row" key={seller.name}>
-                      <span className="admin-report-best-name">{index + 1}. {seller.name}</span>
-                      <div className="admin-report-best-track" aria-hidden="true">
-                        <div className="admin-report-best-bar" style={{ width: `${largestSellerCount > 0 ? (seller.quantity / largestSellerCount) * 100 : 0}%` }} />
-                      </div>
-                      <span className="admin-report-best-count">{seller.quantity.toLocaleString('id-ID')} unit</span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="admin-report-empty">Belum ada produk yang terjual pada periode ini.</div>
-              )}
-              <p className="admin-report-footnote">
-                Hanya pesanan berstatus lunas, tidak dibatalkan, dan tidak dikecualikan oleh admin yang dihitung dalam laporan.
-              </p>
-            </section>
+
+                {pieSlices.length > 0 ? (
+                  <div className="admin-report-pie-layout">
+                    <svg className="admin-report-pie-chart" viewBox="0 0 220 220" role="img" aria-label="Diagram lingkaran komposisi produk terlaris">
+                      <title>Komposisi Produk Terlaris</title>
+                      <desc>{pieSlices.map((slice) => `${slice.name}: ${slice.quantity} unit`).join('; ')}.</desc>
+                      {pieSlices.length === 1 ? (
+                        <circle cx="110" cy="110" r="94" fill={pieSlices[0].color} stroke="#fffaf4" strokeWidth="2" />
+                      ) : pieSlices.map((slice) => (
+                        <path
+                          key={slice.name}
+                          d={createPieSlicePath(110, 110, 94, slice.startAngle, slice.endAngle)}
+                          fill={slice.color}
+                          stroke="#fffaf4"
+                          strokeWidth="2"
+                        >
+                          <title>{slice.name}: {slice.quantity} unit</title>
+                        </path>
+                      ))}
+                    </svg>
+                    <ul className="admin-report-pie-legend">
+                      {pieSlices.map((slice, index) => (
+                        <li key={`${slice.name}-${index}`}>
+                          <span className="admin-report-pie-swatch" style={{ backgroundColor: slice.color }} aria-hidden="true" />
+                          <span className="admin-report-pie-name">{slice.name}</span>
+                          <strong>{slice.quantity.toLocaleString('id-ID')} unit</strong>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <div className="admin-report-empty">Belum ada produk yang terjual pada periode ini.</div>
+                )}
+                <p className="admin-report-footnote">
+                  Menampilkan lima produk teratas. Produk lainnya digabung agar diagram tetap mudah dibaca. Hanya pesanan lunas, tidak dibatalkan, dan tidak dikecualikan yang dihitung.
+                </p>
+              </section>
+            </div>
           </>
         ) : null}
 

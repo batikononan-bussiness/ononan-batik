@@ -711,3 +711,181 @@
   .admin-report-best-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .admin-report-best-count { min-width: 0; text-align: left; }
 }
+
+
+/* Laporan: ikon tren KPI dipusatkan meskipun aturan span kartu memakai display:block. */
+.admin-report-summary-card .admin-report-trend-symbol {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  line-height: 1;
+  text-align: center;
+  text-indent: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+
+/* Dua grafik berdampingan pada desktop; menumpuk rapi pada layar kecil. */
+.admin-report-charts-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 0.95fr);
+  align-items: stretch;
+  gap: 18px;
+  margin-bottom: 20px;
+  min-width: 0;
+}
+
+.admin-report-charts-grid > .admin-report-panel {
+  min-width: 0;
+  margin: 0;
+}
+
+.admin-report-sales-panel,
+.admin-report-sellers-panel {
+  min-width: 0;
+}
+
+.admin-report-line-chart-wrap {
+  width: 100%;
+  min-width: 0;
+  padding-top: 4px;
+}
+
+.admin-report-line-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.admin-report-line-gridline {
+  stroke: #eadfd4;
+  stroke-width: 1;
+  stroke-dasharray: 3 5;
+}
+
+.admin-report-line-axis-label {
+  fill: #8b796a;
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.admin-report-line-area {
+  fill: url(#admin-report-sales-gradient);
+  opacity: 0.3;
+}
+
+.admin-report-line-path {
+  fill: none;
+  stroke: #765039;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.admin-report-line-point {
+  fill: #fffaf4;
+  stroke: #765039;
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.admin-report-pie-layout {
+  display: grid;
+  grid-template-columns: minmax(130px, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 4px 0 8px;
+}
+
+.admin-report-pie-chart {
+  display: block;
+  width: 100%;
+  max-width: 220px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.admin-report-pie-legend {
+  display: grid;
+  gap: 11px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-report-pie-legend li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: #604f41;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.admin-report-pie-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.admin-report-pie-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-report-pie-legend strong {
+  color: #4b3223;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@media (max-width: 1050px) {
+  .admin-report-charts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-report-pie-layout {
+    grid-template-columns: minmax(150px, 220px) minmax(0, 1fr);
+    justify-content: center;
+  }
+}
+
+@media (max-width: 560px) {
+  .admin-report-summary-card .admin-report-trend-symbol {
+    flex-basis: 26px;
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+  }
+
+  .admin-report-pie-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 15px;
+  }
+
+  .admin-report-pie-chart {
+    max-width: 190px;
+  }
+
+  .admin-report-pie-legend {
+    gap: 9px;
+  }
+}
