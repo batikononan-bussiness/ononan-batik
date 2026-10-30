@@ -5,6 +5,10 @@ import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
 import './Admin.css'
 import AdminSidebar from './AdminSidebar'
+import SearchIcon from '../../components/SearchIcon'
+import AdminEmptySearchState from '../../components/AdminEmptySearchState'
+import '../../SearchStyles.css'
+import '../../AdminSearchFix.css'
 
 type Category = {
   id: string
@@ -113,6 +117,7 @@ export default function AdminProductsStockPage() {
   const [loading, setLoading] = useState(true)
   const [categories, setCategories] = useState<Category[]>([])
   const [products, setProducts] = useState<Product[]>([])
+  const [productSearch, setProductSearch] = useState('')
   
 const [stockMovements, setStockMovements] =
   useState<StockMovement[]>([])
@@ -1105,6 +1110,20 @@ async function handlePhotoUpload(
 
   const outOfStockCount = stockAlerts.filter((item) => item.stock <= 0).length
   const lowStockCount = stockAlerts.filter((item) => item.stock > 0).length
+  const normalizedProductSearch = productSearch.trim().toLocaleLowerCase('id-ID')
+  const filteredProducts = !normalizedProductSearch
+    ? products
+    : products.filter((product) => {
+        const categoryName = categories.find((category) => category.id === product.category_id)?.name ?? ''
+        const searchableText = [
+          product.name,
+          product.description ?? '',
+          product.slug,
+          categoryName,
+          ...product.variants.flatMap((variant) => [variant.variant_name, variant.sku ?? '']),
+        ].join(' ').toLocaleLowerCase('id-ID')
+        return searchableText.includes(normalizedProductSearch)
+      })
 
   return (
     <main className="admin-shell">
@@ -1265,7 +1284,7 @@ async function handlePhotoUpload(
               <input
                 value={categoryName}
                 onChange={(event) => setCategoryName(event.target.value)}
-                placeholder="Contoh: Kain Batik"
+                placeholder="Kain Batik"
                 required
               />
             </label>
@@ -1356,7 +1375,7 @@ async function handlePhotoUpload(
                 step="1"
                 value={price}
                 onChange={(event) => setPrice(event.target.value)}
-                placeholder="Contoh: 150000"
+                placeholder="150000"
                 required
               />
             </label>
@@ -1437,19 +1456,46 @@ async function handlePhotoUpload(
             </button>
           </div>
 
+          {!loading && products.length > 0 && (
+            <div className="admin-search-row">
+              <label className="admin-search-field" htmlFor="admin-product-search">
+                <span>Cari produk, kategori, motif, atau SKU</span>
+                <div className="admin-search-control">
+                  <SearchIcon className="admin-search-icon" />
+                  <input
+                    id="admin-product-search"
+                    type="text"
+                    value={productSearch}
+                    onChange={(event) => setProductSearch(event.target.value)}
+                    placeholder="Search produk..."
+                    autoComplete="off"
+                  />
+                  {productSearch && <button type="button" className="admin-search-clear" onClick={() => setProductSearch('')} aria-label="Hapus pencarian">×</button>}
+                </div>
+              </label>
+              <small>{filteredProducts.length} dari {products.length} produk</small>
+            </div>
+          )}
+
           {loading ? (
             <p className="admin-empty-note">Memuat data produk...</p>
           ) : products.length === 0 ? (
             <div className="admin-empty-state">
               <h3>Belum ada produk.</h3>
               <p>
-                Tambahkan data produk resmi setelah kamu menerima daftar
-                produk dari pemilik Ononan Batik.
+                Tambahkan data produk untuk mulai mengelola katalog dan stok.
               </p>
             </div>
+          ) : filteredProducts.length === 0 ? (
+            <AdminEmptySearchState
+              kind="product"
+              title="Produk tidak ditemukan"
+              description={`Tidak ada produk, kategori, motif, atau SKU yang cocok dengan “${productSearch.trim()}”. Coba kata kunci lain.`}
+              onClear={() => setProductSearch('')}
+            />
           ) : (
             <div className="admin-product-list">
-              {products.map((product) => {
+              {filteredProducts.map((product) => {
                 const category = categories.find(
                   (item) => item.id === product.category_id,
                 )
@@ -1708,7 +1754,7 @@ async function handlePhotoUpload(
                             <input
                               value={newVariantName}
                               onChange={(event) => setNewVariantName(event.target.value)}
-                              placeholder="Contoh: Motif Parang / Ukuran L"
+                              placeholder="Motif Parang / Ukuran L"
                               required
                             />
                           </label>
@@ -1887,7 +1933,7 @@ async function handlePhotoUpload(
                                     onChange={(event) =>
                                       setRestockNote(event.target.value)
                                     }
-                                    placeholder="Contoh: stok baru dari pemasok"
+                                    placeholder="stok baru dari pemasok"
                                   />
                                 </label>
 

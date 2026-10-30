@@ -3,6 +3,10 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
 import './Admin.css'
 import AdminSidebar from './AdminSidebar'
+import SearchIcon from '../../components/SearchIcon'
+import AdminEmptySearchState from '../../components/AdminEmptySearchState'
+import '../../SearchStyles.css'
+import '../../AdminSearchFix.css'
 
 type InventoryVariant = {
   id: string
@@ -365,18 +369,32 @@ export default function AdminTransactionsPage() {
 
           <form onSubmit={handleCreateSale} className="admin-transaction-layout">
             <div className="admin-transaction-products">
-              <label className="admin-field">
+              <label className="admin-search-field">
                 <span>Cari produk, varian, atau SKU</span>
-                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Contoh: batik parang" />
+                <div className="admin-search-control">
+                  <SearchIcon className="admin-search-icon" />
+                  <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search produk..." autoComplete="off" />
+                  {search && <button type="button" className="admin-search-clear" onClick={() => setSearch('')} aria-label="Hapus pencarian">×</button>}
+                </div>
               </label>
 
               {loading ? (
                 <p className="admin-empty-note">Memuat produk dan stok...</p>
               ) : filteredVariants.length === 0 ? (
-                <div className="admin-empty-state">
-                  <h3>{variants.length === 0 ? 'Belum ada produk aktif.' : 'Produk tidak ditemukan.'}</h3>
-                  <p>Tambahkan atau aktifkan produk dan varian terlebih dahulu dari menu Produk &amp; Stok.</p>
-                </div>
+                variants.length === 0 ? (
+                  <AdminEmptySearchState
+                    kind="product"
+                    title="Belum ada produk aktif"
+                    description="Produk dan varian aktif akan muncul di sini saat membuat transaksi offline. Periksa kembali menu Produk & Stok."
+                  />
+                ) : (
+                  <AdminEmptySearchState
+                    kind="product"
+                    title="Produk atau motif tidak ditemukan"
+                    description={`Tidak ada produk, motif, atau SKU yang cocok dengan pencarian “${search.trim()}”. Coba kata kunci lain.`}
+                    onClear={() => setSearch('')}
+                  />
+                )
               ) : (
                 <div className="admin-transaction-product-list">
                   {filteredVariants.map((variant) => (

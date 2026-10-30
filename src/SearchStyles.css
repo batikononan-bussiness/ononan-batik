@@ -1,0 +1,83 @@
+/* Customer catalog search */
+.catalog-search-section { width: min(100%, 620px); margin: 0 0 42px; }
+.catalog-search-label { display: block; margin: 0 0 9px 2px; color: #60432f; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+.catalog-search-control { position: relative; display: flex; align-items: center; min-height: 58px; border: 1px solid #e5d9cc; background: #fffaf4; transition: border-color .18s ease, box-shadow .18s ease; }
+.catalog-search-control:focus-within { border-color: #8a6347; box-shadow: 0 0 0 3px rgba(96, 67, 47, .09); }
+.catalog-search-icon { width: 20px; height: 20px; flex: 0 0 auto; margin-left: 18px; color: #8d7968; }
+.catalog-search-control input { width: 100%; min-width: 0; min-height: 56px; padding: 0 14px; border: 0; outline: 0; background: transparent; color: #2b1a12; font: inherit; font-size: 14px; }
+.catalog-search-control input::placeholder { color: #9b8b7d; opacity: 1; }
+.catalog-search-control input:focus { box-shadow: none; }
+.catalog-search-clear { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; margin-right: 8px; border: 0; background: transparent; color: #806c5b; font-size: 25px; cursor: pointer; }
+.catalog-search-clear:hover { color: #2b1a12; }
+.catalog-search-count { margin: 9px 2px 0; color: #8b7a6b; font-size: 11px; line-height: 1.6; }
+.catalog-search-empty-state { display: grid; justify-items: center; padding: clamp(28px, 5vw, 54px) 24px; border: 1px solid #e5d9cc; background: #fffaf4; text-align: center; }
+.catalog-search-empty-art { width: min(100%, 190px); margin-bottom: 8px; color: #9a8068; }
+.catalog-search-empty-art svg { display: block; width: 100%; height: auto; overflow: visible; }
+.catalog-search-empty-art svg path, .catalog-search-empty-art svg circle { stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.catalog-search-empty-art svg path:first-child { stroke: #6c4a34; }
+.catalog-search-empty-art svg path:last-child { stroke-width: 2; opacity: .5; }
+.catalog-search-empty-kicker { margin: 0 0 8px; color: #8b674c; font-size: 9px; font-weight: 800; letter-spacing: .17em; }
+.catalog-search-empty-state h2 { margin: 0 0 10px; color: #2b1a12; font: 400 clamp(24px, 3vw, 32px)/1.2 Georgia, 'Times New Roman', serif; }
+.catalog-search-empty-copy { max-width: 480px; margin: 0 0 22px; color: #8b7a6b; font-size: 13px; line-height: 1.8; overflow-wrap: anywhere; }
+.catalog-search-empty-state .button.button-secondary {
+  min-height: 46px;
+  padding: 0 20px;
+  border: 1px solid #92765f;
+  background: transparent;
+  color: #4f3322;
+  font-size: 13px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.catalog-search-empty-state .button.button-secondary:hover {
+  border-color: #4f3322;
+  background: #4f3322;
+  color: #fffaf4;
+}
+.catalog-search-empty-state .button.button-secondary:focus-visible {
+  outline: 3px solid rgba(96, 67, 47, .2);
+  outline-offset: 3px;
+}
+
+
+/* Admin search controls shared by inventory, transactions, online orders and reports */
+.admin-search-field { display: grid; width: min(100%, 560px); min-width: 0; gap: 8px; margin: 16px 0; }
+.admin-search-field > span { color: #3c281b; font-size: 11px; font-weight: 600; }
+.admin-search-control { position: relative; display: flex; min-width: 0; align-items: center; border: 1px solid #dfd0c0; background: #fffaf4; transition: border-color .18s ease, box-shadow .18s ease; }
+.admin-search-control:focus-within { border-color: #8a6347; box-shadow: 0 0 0 2px #60432f18; }
+.admin-search-icon { position: absolute; left: 13px; width: 18px; height: 18px; color: #8b796a; pointer-events: none; }
+.admin-search-control input { width: 100%; min-width: 0; min-height: 45px; padding: 10px 42px; border: 0; outline: 0; background: transparent; color: #2b1a12; font: inherit; font-size: 12px; }
+.admin-search-control input:focus { box-shadow: none; }
+.admin-search-control input::placeholder { color: #9b8b7d; opacity: 1; }
+.admin-search-clear { position: absolute; right: 5px; display: grid; width: 34px; height: 34px; place-items: center; border: 0; background: transparent; color: #806c5b; font-size: 23px; cursor: pointer; }
+.admin-search-clear:hover { color: #2b1a12; }
+.admin-search-row { display: flex; align-items: end; justify-content: space-between; gap: 14px; margin: 14px 0 4px; }
+.admin-search-row .admin-search-field { margin: 0; }
+.admin-search-row > small, .admin-search-field > small { padding-bottom: 12px; color: #8b7a6b; font-size: 10px; white-space: nowrap; }
+.admin-search-empty { display: grid; justify-items: center; gap: 8px; padding: 30px 18px; border: 1px dashed #dfd0c0; background: #fffdf9; text-align: center; }
+.admin-search-empty h3 { margin: 0; color: #2b1a12; font: 400 22px Georgia, 'Times New Roman', serif; }
+.admin-search-empty p { margin: 0 0 8px; color: #8b7a6b; font-size: 11px; line-height: 1.7; }
+.admin-search-empty-icon { width: 30px; height: 30px; margin-bottom: 5px; color: #95785f; }
+.aonline-search-field { width: min(100%, 620px); margin: 18px 0 20px; }
+.aonline-search-field > small { color: #8b7a6b; font-size: 10px; }
+.admin-report-search-control { position: relative; display: flex; flex: 1 1 220px; min-width: 0; align-items: center; }
+.admin-report-search-control .admin-search-icon { position: absolute; left: 12px; width: 17px; height: 17px; color: #8b796a; pointer-events: none; }
+.admin-report-search-control input { width: 100%; min-width: 0; padding-left: 39px; }
+
+@media (max-width: 680px) {
+  .catalog-search-section { width: 100%; margin: 0 0 30px; }
+  .catalog-search-control { min-height: 52px; }
+  .catalog-search-control input { min-height: 50px; font-size: 13px; }
+  .catalog-search-icon { width: 18px; height: 18px; margin-left: 14px; }
+  .catalog-search-empty-state { padding: 30px 18px; }
+  .catalog-search-empty-art { width: 150px; }
+  .catalog-search-empty-copy { font-size: 12px; }
+  .admin-search-row { align-items: stretch; flex-direction: column; gap: 4px; }
+  .admin-search-row > small { padding-bottom: 0; }
+  .admin-search-field { width: 100%; }
+  .admin-search-empty { padding: 24px 14px; }
+  .aonline-search-field { width: 100%; }
+}
+@media (max-width: 560px) {
+  .admin-report-history-search > div .admin-report-search-control { grid-column: 1 / -1; width: 100%; }
+}

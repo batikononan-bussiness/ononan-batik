@@ -2,9 +2,12 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
 import AdminSidebar from './AdminSidebar'
+import SearchIcon from '../../components/SearchIcon'
+import AdminEmptySearchState from '../../components/AdminEmptySearchState'
+import '../../SearchStyles.css'
 import './Admin.css'
 import './AdminReports.css'
-import AdminBestSellersPanel from './AdminBestSellersPanel'
+import '../../AdminSearchFix.css'
 
 type ReportPeriod = 'week' | 'month' | 'year'
 
@@ -234,6 +237,7 @@ export default function AdminReportsPage() {
   const [reportActionMessage, setReportActionMessage] = useState('')
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null)
   const [historySearch, setHistorySearch] = useState('')
+  const [searchedOrderNumber, setSearchedOrderNumber] = useState('')
   const [searchingHistory, setSearchingHistory] = useState(false)
   const [customerReviews, setCustomerReviews] = useState<CustomerReview[]>([])
   const [reviewsLoading, setReviewsLoading] = useState(true)
@@ -462,6 +466,7 @@ export default function AdminReportsPage() {
       const { data, error: searchError } = await query
       if (searchError) throw new Error(searchError.message)
       setRecentOrders((data ?? []) as ReportOrderRow[])
+      setSearchedOrderNumber(orderNumberQuery)
       setReportActionMessage(orderNumberQuery
         ? `Hasil pencarian nomor pesanan “${orderNumberQuery}”: ${data?.length ?? 0} transaksi.`
         : 'Menampilkan 100 transaksi terbaru.')
@@ -537,8 +542,6 @@ export default function AdminReportsPage() {
         </header>
 
         {error && <div className="admin-data-warning" role="alert">{error}</div>}
-
-        <AdminBestSellersPanel />
 
         {loading ? (
           <section className="admin-report-panel"><div className="admin-report-empty">Memuat laporan penjualan...</div></section>
@@ -705,9 +708,15 @@ export default function AdminReportsPage() {
           <form className="admin-report-history-search" onSubmit={handleSearchTransactions}>
             <label htmlFor="admin-report-order-search">Cari transaksi lama berdasarkan nomor pesanan</label>
             <div>
-              <input id="admin-report-order-search" value={historySearch} onChange={(event) => setHistorySearch(event.target.value)} maxLength={80} placeholder="Contoh: OB-20261012..." />
-              <button type="submit" className="admin-action-button" disabled={searchingHistory || recentOrdersLoading}>{searchingHistory ? 'Mencari...' : 'Cari'}</button>
-              <button type="button" className="admin-outline-button" disabled={searchingHistory || recentOrdersLoading} onClick={() => { setHistorySearch(''); setReloadKey((key) => key + 1) }}>100 terbaru</button>
+              <div className="admin-report-search-control">
+                <SearchIcon className="admin-search-icon" />
+                <input id="admin-report-order-search" value={historySearch} onChange={(event) => setHistorySearch(event.target.value)} maxLength={80} placeholder="Nomor pesanan..." autoComplete="off" />
+              </div>
+              <button type="submit" className="admin-action-button admin-report-search-submit" disabled={searchingHistory || recentOrdersLoading}>
+                {!searchingHistory && <SearchIcon className="admin-report-search-submit-icon" />}
+                {searchingHistory ? 'Mencari...' : 'Cari'}
+              </button>
+              <button type="button" className="admin-outline-button" disabled={searchingHistory || recentOrdersLoading} onClick={() => { setHistorySearch(''); setSearchedOrderNumber(''); setReportActionMessage(''); setReloadKey((key) => key + 1) }}>100 terbaru</button>
             </div>
           </form>
           {reportActionMessage && <div className="admin-report-action-message" role="status">{reportActionMessage}</div>}
@@ -715,7 +724,21 @@ export default function AdminReportsPage() {
           {recentOrdersLoading ? (
             <div className="admin-report-empty">Memuat daftar transaksi...</div>
           ) : recentOrders.length === 0 ? (
-            <div className="admin-report-empty">Belum ada riwayat transaksi.</div>
+            searchedOrderNumber ? (
+              <AdminEmptySearchState
+                kind="receipt"
+                title="Nota tidak ditemukan"
+                description={`Tidak ada transaksi yang cocok dengan nomor pesanan “${searchedOrderNumber}”. Periksa kembali nomor pesanan atau tampilkan transaksi terbaru.`}
+                onClear={() => { setHistorySearch(''); setSearchedOrderNumber(''); setReportActionMessage(''); setReloadKey((key) => key + 1) }}
+                clearLabel="Hapus pencarian"
+              />
+            ) : (
+              <AdminEmptySearchState
+                kind="receipt"
+                title="Belum ada riwayat transaksi"
+                description="Nota transaksi yang berhasil disimpan akan ditampilkan di bagian ini."
+              />
+            )
           ) : (
             <div className="admin-report-transactions-scroll">
               <table className="admin-report-transactions-table">

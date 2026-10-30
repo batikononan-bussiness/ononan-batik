@@ -1,0 +1,191 @@
+/* Search polish: explicit icon space for report transaction-number search. */
+.admin-report-history-search > div {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.admin-report-history-search .admin-report-search-control {
+  position: relative;
+  display: flex;
+  flex: 1 1 320px;
+  min-width: 0;
+  align-items: center;
+}
+
+.admin-report-history-search .admin-report-search-control .admin-search-icon {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 15px;
+  width: 18px;
+  height: 18px;
+  transform: translateY(-50%);
+  color: #8b796a;
+  pointer-events: none;
+}
+
+.admin-report-history-search .admin-report-search-control input {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 10px 42px 10px 44px;
+  border: 1px solid #e5d9cc;
+  outline: none;
+  background: #fffaf4;
+  color: #342319;
+  font: inherit;
+  font-size: 13px;
+}
+
+.admin-report-history-search .admin-report-search-control input:focus {
+  border-color: #8a6347;
+  box-shadow: 0 0 0 3px rgba(96, 67, 47, .09);
+}
+
+.admin-report-history-search .admin-report-search-control input::placeholder {
+  color: #9b8b7d;
+  opacity: 1;
+}
+
+.admin-report-search-submit {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.admin-report-search-submit-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+/* Contextual, illustrated empty states for search results. */
+.admin-context-empty {
+  display: flex;
+  min-width: 0;
+  min-height: 205px;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(18px, 4vw, 42px);
+  padding: 26px clamp(18px, 4vw, 38px);
+  border: 1px solid #e5d9cc;
+  background: #fffaf4;
+}
+
+.admin-context-empty-art {
+  display: grid;
+  width: min(28%, 172px);
+  min-width: 104px;
+  flex: 0 0 auto;
+  place-items: center;
+  color: #a08770;
+}
+
+.admin-context-empty-art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.admin-context-empty-art svg path,
+.admin-context-empty-art svg circle {
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.admin-context-empty-art svg path:first-child {
+  stroke: #6b4933;
+}
+
+.admin-context-empty-art svg .admin-context-empty-detail {
+  stroke-width: 1.8;
+  opacity: .6;
+}
+
+.admin-context-empty-content {
+  width: min(100%, 470px);
+  min-width: 0;
+}
+
+.admin-context-empty-kicker {
+  margin: 0 0 8px;
+  color: #8b674c;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .16em;
+}
+
+.admin-context-empty-content h3 {
+  margin: 0 0 9px;
+  color: #2b1a12;
+  font: 400 clamp(20px, 2.5vw, 27px)/1.2 Georgia, 'Times New Roman', serif;
+}
+
+.admin-context-empty-content > p:not(.admin-context-empty-kicker) {
+  margin: 0;
+  color: #8b7a6b;
+  font-size: 12px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.admin-context-empty-clear {
+  min-height: 40px;
+  margin-top: 16px;
+}
+
+@media (max-width: 820px) {
+  .admin-report-history-search > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .admin-report-history-search .admin-report-search-control {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .admin-report-search-submit,
+  .admin-report-history-search > div > button:not(.admin-report-search-submit) {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 560px) {
+  .admin-context-empty {
+    min-height: 0;
+    flex-direction: column;
+    gap: 8px;
+    padding: 24px 16px;
+    text-align: center;
+  }
+
+  .admin-context-empty-art {
+    width: 132px;
+    min-width: 0;
+  }
+
+  .admin-context-empty-content {
+    width: 100%;
+  }
+
+  .admin-context-empty-content h3 {
+    font-size: 22px;
+  }
+
+  .admin-context-empty-content > p:not(.admin-context-empty-kicker) {
+    font-size: 11px;
+  }
+}

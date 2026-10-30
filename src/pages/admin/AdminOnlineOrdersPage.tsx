@@ -4,6 +4,10 @@ import { supabase } from '../../lib/supabaseClient'
 import './Admin.css'
 import './AdminOnlineOrders.css'
 import AdminSidebar from './AdminSidebar'
+import SearchIcon from '../../components/SearchIcon'
+import AdminEmptySearchState from '../../components/AdminEmptySearchState'
+import '../../SearchStyles.css'
+import '../../AdminSearchFix.css'
 
 type OrderItem = {
   id: string
@@ -61,6 +65,7 @@ function getOrderState(order: OnlineOrder) {
 export default function AdminOnlineOrdersPage() {
   const navigate = useNavigate()
   const [orders, setOrders] = useState<OnlineOrder[]>([])
+  const [orderSearch, setOrderSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -196,6 +201,26 @@ export default function AdminOnlineOrdersPage() {
   }
 
 
+  const normalizedOrderSearch = orderSearch.trim().toLocaleLowerCase('id-ID')
+  const filteredOrders = !normalizedOrderSearch
+    ? orders
+    : orders.filter((order) => {
+        const itemText = order.items.flatMap((item) => [
+          item.product_name_snapshot,
+          item.variant_name_snapshot ?? '',
+          item.sku_snapshot ?? '',
+        ]).join(' ')
+        const searchableText = [
+          order.order_number,
+          order.customer_name,
+          order.customer_phone ?? '',
+          order.customer_address ?? '',
+          itemText,
+          getOrderState(order).label,
+        ].join(' ').toLocaleLowerCase('id-ID')
+        return searchableText.includes(normalizedOrderSearch)
+      })
+
   return (
     <main className="admin-shell">
       <AdminSidebar activeItem="online" onLogout={async () => { await supabase.auth.signOut(); navigate('/admin/login', { replace: true }) }} />
@@ -214,11 +239,30 @@ export default function AdminOnlineOrdersPage() {
         {message && <div className="admin-data-success" role="status">{message}</div>}
         {error && <div className="admin-data-warning" role="alert">{error}</div>}
 
+        {!loading && orders.length > 0 && (
+          <label className="admin-search-field aonline-search-field" htmlFor="admin-online-order-search">
+            <span>Cari nomor pesanan, pelanggan, produk, atau motif</span>
+            <div className="admin-search-control">
+              <SearchIcon className="admin-search-icon" />
+              <input id="admin-online-order-search" type="text" value={orderSearch} onChange={(event) => setOrderSearch(event.target.value)} placeholder="Search pesanan online..." autoComplete="off" />
+              {orderSearch && <button type="button" className="admin-search-clear" onClick={() => setOrderSearch('')} aria-label="Hapus pencarian">×</button>}
+            </div>
+            <small>{filteredOrders.length} dari {orders.length} pesanan</small>
+          </label>
+        )}
+
         {loading ? <p className="admin-empty-note">Memuat pesanan online...</p> : orders.length === 0 ? (
           <section className="admin-management-card"><div className="admin-empty-state"><h3>Belum ada pesanan online.</h3><p>Pesanan yang dibuat pelanggan akan muncul di halaman ini.</p></div></section>
+        ) : filteredOrders.length === 0 ? (
+          <AdminEmptySearchState
+            kind="order"
+            title="Pesanan tidak ditemukan"
+            description={`Tidak ada pesanan yang cocok dengan “${orderSearch.trim()}”. Periksa nomor pesanan, nama pelanggan, atau motif yang dicari.`}
+            onClear={() => setOrderSearch('')}
+          />
         ) : (
           <div className="aonline-order-list">
-            {orders.map((order) => {
+            {filteredOrders.map((order) => {
               const state = getOrderState(order)
               const canDecide = order.fulfillment_status === 'awaiting_payment'
                 && order.payment_status !== 'paid'
@@ -268,7 +312,7 @@ export default function AdminOnlineOrdersPage() {
                       </form>
                       <div className="aonline-reject-form">
                         <h3>Tolak pesanan</h3>
-                        <label className="admin-field"><span>Alasan penolakan *</span><textarea rows={3} maxLength={500} value={rejectionDrafts[order.order_number] ?? ''} onChange={(event) => setRejectionDrafts((current) => ({ ...current, [order.order_number]: event.target.value }))} placeholder="Contoh: stok habis atau pembayaran belum dapat disepakati." disabled={busy} required /></label>
+                        <label className="admin-field"><span>Alasan penolakan *</span><textarea rows={3} maxLength={500} value={rejectionDrafts[order.order_number] ?? ''} onChange={(event) => setRejectionDrafts((current) => ({ ...current, [order.order_number]: event.target.value }))} placeholder="Stok habis atau pembayaran belum dapat disepakati." disabled={busy} required /></label>
                         <button type="button" className="admin-outline-button aonline-reject-button" disabled={busy} onClick={() => void handleRejectOrder(order)}>{busy ? 'Memproses...' : 'Tolak Pesanan'}</button>
                       </div>
                     </div>

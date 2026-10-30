@@ -21,6 +21,8 @@ import './Checkout.css'
 import './OrderEmptyBackground.css'
 import './CustomerReviews.css'
 import './BestSeller.css'
+import SearchIcon from './components/SearchIcon'
+import './SearchStyles.css'
 import { createOnlineOrder, type CreatedOnlineOrder, type OnlinePaymentMethod } from './lib/checkout'
 import { cancelOnlineOrder, fetchOnlineOrderStatus, fetchCustomerOrderReview, submitCustomerOrderReview, type CustomerOrderReviewStatus, type OnlineOrderStatus } from './lib/orderTracking'
 import { DEFAULT_PUBLIC_BUSINESS_PROFILE, fetchPublicBusinessProfile } from './lib/storeSettings'
@@ -612,6 +614,27 @@ function formatRupiah(value: number) {
   }).format(value)
 }
 
+function CatalogSearchEmptyState({ query, onClear }: { query: string; onClear: () => void }) {
+  return (
+    <section className="catalog-search-empty-state" role="status" aria-live="polite">
+      <div className="catalog-search-empty-art" aria-hidden="true">
+        <svg viewBox="0 0 220 160" fill="none">
+          <path d="M105 44c0-7 5-12 11-12s11 5 11 11c0 5-4 8-11 11v8" />
+          <path d="m35 96 80-39 78 39c6 3 4 11-3 11H39c-7 0-10-8-4-11Z" />
+          <path d="M66 107v7m97-7v7" />
+          <circle cx="157" cy="104" r="25" />
+          <path d="m175 122 19 19" />
+          <path d="M143 104h28M157 90v28" className="catalog-search-empty-detail" />
+        </svg>
+      </div>
+      <p className="catalog-search-empty-kicker">PENCARIAN KATALOG</p>
+      <h2>Produk tidak ditemukan</h2>
+      <p className="catalog-search-empty-copy">Tidak ada produk yang cocok dengan “{query}”. Coba kata kunci lain atau hapus pencarian.</p>
+      <button type="button" className="button button-secondary" onClick={onClear}>Hapus pencarian</button>
+    </section>
+  )
+}
+
 function CatalogPage({ bestSeller = false }: { bestSeller?: boolean }) {
   const [products, setProducts] = useState<CatalogProduct[]>([])
   const [loading, setLoading] = useState(true)
@@ -619,6 +642,7 @@ function CatalogPage({ bestSeller = false }: { bestSeller?: boolean }) {
   const [bestSellerError, setBestSellerError] = useState<string | null>(null)
   const [bestSellerStats, setBestSellerStats] = useState<BestSellerStat[]>([])
   const [showSoldCount, setShowSoldCount] = useState(true)
+  const [searchTerm, setSearchTerm] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -658,9 +682,22 @@ function CatalogPage({ bestSeller = false }: { bestSeller?: boolean }) {
   const bestSellerProducts = getTopBestSellerProducts(bestSellerStats)
   const bestSellerProductIds = new Set(bestSellerProducts.map((product) => product.product_id))
 
-  // Kelompokkan produk berdasarkan kategori yang dipilih admin.
+  const normalizedSearch = searchTerm.trim().toLocaleLowerCase('id-ID')
+  const filteredProducts = !normalizedSearch
+    ? products
+    : products.filter((product) => {
+        const searchableText = [
+          product.name,
+          product.description ?? '',
+          product.category?.name ?? '',
+          ...product.variants.flatMap((variant) => [variant.variant_name, variant.sku ?? '']),
+        ].join(' ').toLocaleLowerCase('id-ID')
+        return searchableText.includes(normalizedSearch)
+      })
+
+  // Kelompokkan hasil pencarian berdasarkan kategori produk.
   // Produk tanpa kategori tetap ditampilkan dalam kelompok tersendiri.
-  const productsByCategory = products.reduce<
+  const productsByCategory = filteredProducts.reduce<
     Array<{ categoryName: string; products: CatalogProduct[] }>
   >((groups, product) => {
     const categoryName = product.category?.name?.trim() || 'Koleksi Lainnya'
@@ -694,6 +731,30 @@ function CatalogPage({ bestSeller = false }: { bestSeller?: boolean }) {
             : 'Jelajahi koleksi batik berdasarkan kategori, motif, harga, dan ketersediaan produk.'}
         </p>
       </section>
+
+      {!bestSeller && !loading && !error && products.length > 0 && (
+        <section className="catalog-search-section" aria-label="Pencarian produk">
+          <label className="catalog-search-label" htmlFor="customer-catalog-search">Cari koleksi</label>
+          <div className="catalog-search-control">
+            <SearchIcon className="catalog-search-icon" />
+            <input
+              id="customer-catalog-search"
+              type="text"
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder="Search produk, motif, kategori..."
+              autoComplete="off"
+              aria-describedby="catalog-search-count"
+            />
+            {searchTerm && (
+              <button type="button" className="catalog-search-clear" onClick={() => setSearchTerm('')} aria-label="Hapus pencarian">×</button>
+            )}
+          </div>
+          <p id="catalog-search-count" className="catalog-search-count">
+            {normalizedSearch ? `${filteredProducts.length} dari ${products.length} produk ditemukan` : `${products.length} koleksi tersedia`}
+          </p>
+        </section>
+      )}
 
       {loading ? (
         <section className="catalog-state" role="status">
@@ -768,6 +829,8 @@ function CatalogPage({ bestSeller = false }: { bestSeller?: boolean }) {
             ditambahkan ke database, produk akan ditampilkan di sini.
           </p>
         </section>
+      ) : normalizedSearch && filteredProducts.length === 0 ? (
+        <CatalogSearchEmptyState query={searchTerm.trim()} onClear={() => setSearchTerm('')} />
       ) : (
         <div
           className="catalog-category-list"
@@ -1227,7 +1290,7 @@ function OrderPage() {
                 onChange={(event) => setRequestedSize(event.target.value)}
                 maxLength={150}
                 required
-                placeholder="Contoh: 2,1 x 1,1 meter"
+                placeholder="2,1 x 1,1 meter"
               />
               <small className="checkout-field-help">
                 Tulis ukuran untuk produk ini. Jika mengikuti ukuran di katalog, tulis “Sesuai ukuran produk”.
@@ -1641,7 +1704,7 @@ function CartPage() {
 
             <h2 className="cart-submitted-heading">Data pemesanan</h2>
             <label className="checkout-field"><span>Nama lengkap *</span><input value={customerName} onChange={(event) => setCustomerName(event.target.value)} minLength={2} maxLength={120} autoComplete="name" required disabled={submitting} placeholder="Nama penerima pesanan" /></label>
-            <label className="checkout-field"><span>Nomor WhatsApp *</span><input type="tel" inputMode="tel" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} minLength={8} maxLength={25} pattern="[0-9+() -]{8,25}" autoComplete="tel" required disabled={submitting} placeholder="Contoh: 081234567890" /></label>
+            <label className="checkout-field"><span>Nomor WhatsApp *</span><input type="tel" inputMode="tel" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} minLength={8} maxLength={25} pattern="[0-9+() -]{8,25}" autoComplete="tel" required disabled={submitting} placeholder="081234567890" /></label>
             <label className="checkout-field"><span>Alamat lengkap pengiriman *</span><textarea value={customerAddress} onChange={(event) => setCustomerAddress(event.target.value)} minLength={10} maxLength={500} autoComplete="street-address" required disabled={submitting} rows={4} placeholder="Nama jalan, nomor rumah, desa/kelurahan, kecamatan, kota/kabupaten, kode pos" /></label>
             <div className="checkout-field"><span>Metode pembayaran</span><div className="checkout-fixed-payment"><strong>Transfer bank</strong><p>Pembayaran dan total akhir akan dikonfirmasi bersama admin melalui WhatsApp setelah pesanan dicatat. Toko tidak menyediakan QRIS.</p></div></div>
             <label className="checkout-field"><span>Catatan tambahan (opsional)</span><textarea value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={700} rows={3} disabled={submitting} placeholder="Catatan tambahan untuk penjual atau kurir" /></label>
