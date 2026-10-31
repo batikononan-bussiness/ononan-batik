@@ -1,0 +1,139 @@
+.ob-confirm-host {
+  position: relative;
+  z-index: 100000;
+}
+
+.ob-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(30, 22, 17, 0.54);
+  -webkit-backdrop-filter: blur(9px) saturate(0.78);
+  backdrop-filter: blur(9px) saturate(0.78);
+  animation: ob-confirm-backdrop-in 180ms ease-out both;
+}
+
+.ob-confirm-dialog {
+  width: min(100%, 510px);
+  max-height: min(90vh, 760px);
+  overflow-y: auto;
+  padding: 34px 36px 30px;
+  border: 1px solid #dfcdbb;
+  border-radius: 5px;
+  background: #fffaf4;
+  color: #332218;
+  box-shadow: 0 24px 75px rgba(28, 18, 11, 0.24);
+  text-align: center;
+  animation: ob-confirm-dialog-in 220ms cubic-bezier(.2,.75,.25,1) both;
+}
+
+.ob-confirm-icon {
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  margin: 0 auto 20px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
+.ob-confirm-icon--danger { color: #a64232; background: #f8e9e4; }
+.ob-confirm-icon--warning { color: #98652e; background: #f8efdf; }
+.ob-confirm-icon--success { color: #557b60; background: #eaf1e8; }
+.ob-confirm-icon--neutral { color: #79543d; background: #f3e9df; }
+
+.ob-confirm-dialog h2 {
+  margin: 0;
+  color: #2f1f16;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(25px, 4vw, 31px);
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.ob-confirm-description {
+  margin: 14px 0 0;
+  color: #806f61;
+  font-size: 15px;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
+.ob-confirm-details {
+  display: grid;
+  gap: 5px;
+  margin: 18px 0 0;
+  padding: 14px 16px;
+  border: 1px solid #eadccc;
+  background: #f8f0e8;
+  text-align: left;
+}
+
+.ob-confirm-details p {
+  margin: 0;
+  color: #594638;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.ob-confirm-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 27px;
+}
+
+.ob-confirm-button {
+  min-height: 49px;
+  min-width: 128px;
+  padding: 12px 20px;
+  border: 1px solid #b99b81;
+  border-radius: 2px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.ob-confirm-button:hover { transform: translateY(-1px); }
+.ob-confirm-button:focus-visible { outline: 3px solid rgba(126, 87, 60, .32); outline-offset: 3px; }
+.ob-confirm-button--secondary { background: transparent; color: #5a402f; }
+.ob-confirm-button--secondary:hover { background: #f2e8dd; }
+.ob-confirm-button--primary { border-color: #4d3021; background: #4d3021; color: #fffaf4; }
+.ob-confirm-button--primary:hover { background: #65432e; border-color: #65432e; }
+.ob-confirm-button--danger { border-color: #a64232; background: #a64232; }
+.ob-confirm-button--danger:hover { border-color: #8f3528; background: #8f3528; }
+.ob-confirm-button--success { border-color: #4d7156; background: #4d7156; }
+.ob-confirm-button--success:hover { border-color: #3e6047; background: #3e6047; }
+.ob-confirm-button--warning { border-color: #8b5a2b; background: #8b5a2b; }
+.ob-confirm-button--warning:hover { border-color: #714721; background: #714721; }
+
+@keyframes ob-confirm-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes ob-confirm-dialog-in {
+  from { opacity: 0; transform: translateY(12px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 560px) {
+  .ob-confirm-backdrop { padding: 16px; }
+  .ob-confirm-dialog { padding: 28px 22px 22px; }
+  .ob-confirm-actions { flex-direction: column-reverse; align-items: stretch; }
+  .ob-confirm-button { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ob-confirm-backdrop,
+  .ob-confirm-dialog { animation: none; }
+  .ob-confirm-button { transition: none; }
+}

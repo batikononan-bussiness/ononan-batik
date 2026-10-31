@@ -1,3 +1,4 @@
+import { showAppConfirm } from '../../components/AppConfirmDialog'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
@@ -510,11 +511,22 @@ export default function AdminReportsPage() {
       return
     }
     const exclude = !order.exclude_from_reports
-    const action = exclude ? 'mengeluarkan' : 'memasukkan kembali'
-    const confirmed = window.confirm(
-      `Yakin ingin ${action} transaksi ${order.order_number} ${exclude ? 'dari' : 'ke'} laporan?\n\nData transaksi tidak dihapus. Perubahan akan memengaruhi omzet, jumlah transaksi, dan produk terlaris.`,
-    )
-    if (!confirmed) return
+    const confirmed = await showAppConfirm({
+  title: exclude
+    ? 'Keluarkan transaksi dari laporan?'
+    : 'Masukkan transaksi ke laporan?',
+  description: exclude
+    ? `Transaksi ${order.order_number} akan dikeluarkan dari laporan.`
+    : `Transaksi ${order.order_number} akan dimasukkan kembali ke laporan.`,
+  details:
+    'Data transaksi tidak dihapus. Perubahan akan memengaruhi omzet, jumlah transaksi, dan produk terlaris.',
+  confirmLabel: exclude ? 'Keluarkan dari laporan' : 'Masukkan ke laporan',
+  cancelLabel: 'Batal',
+  tone: exclude ? 'warning' : 'success',
+  icon: exclude ? 'archive' : 'check',
+})
+
+if (!confirmed) return
 
     setUpdatingOrderId(order.id)
     setReportActionMessage('')
