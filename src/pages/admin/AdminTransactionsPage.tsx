@@ -109,9 +109,6 @@ export default function AdminTransactionsPage() {
   const [reloadKey, setReloadKey] = useState(0)
 
   const loadPageData = useCallback(async () => {
-    setLoading(true)
-    setPageError('')
-
     try {
       const { data: { session }, error: sessionError } = await supabase.auth.getSession()
       if (sessionError || !session) {
@@ -182,8 +179,18 @@ export default function AdminTransactionsPage() {
   }, [navigate])
 
   useEffect(() => {
-    void loadPageData()
+    // Jadwalkan pemuatan setelah effect selesai agar tidak memicu setState sinkron.
+    const timer = window.setTimeout(() => {
+      void loadPageData()
+    }, 0)
+    return () => window.clearTimeout(timer)
   }, [loadPageData, reloadKey])
+
+  function refreshPageData() {
+    setLoading(true)
+    setPageError('')
+    setReloadKey((key) => key + 1)
+  }
 
   const filteredVariants = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('id-ID')
@@ -322,7 +329,7 @@ export default function AdminTransactionsPage() {
       setCustomerPhone('')
       setPaymentMethod('cash')
       setNotes('')
-      setReloadKey((key) => key + 1)
+      refreshPageData()
       await loadReceipt(result.order_id)
     } catch (error) {
       console.error('Gagal membuat transaksi offline:', error)
@@ -352,7 +359,7 @@ export default function AdminTransactionsPage() {
             <p className="admin-eyebrow">OPERASIONAL TOKO</p>
             <h1>Pesanan &amp; Transaksi</h1>
           </div>
-          <button className="admin-outline-button" type="button" onClick={() => setReloadKey((key) => key + 1)} disabled={loading}>
+          <button className="admin-outline-button" type="button" onClick={refreshPageData} disabled={loading}>
             {loading ? 'Memuat...' : 'Muat ulang data'}
           </button>
         </header>

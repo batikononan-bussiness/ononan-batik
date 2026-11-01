@@ -333,8 +333,8 @@ export default function AdminSettingsPage() {
       setFeedback({ kind: 'error', text: 'Pilih file backup JSON terlebih dahulu.' })
       return
     }
-    if (role !== 'owner') {
-      setFeedback({ kind: 'error', text: 'Pemulihan backup hanya dapat dilakukan oleh akun Pemilik Toko (owner).' })
+    if (!['owner', 'admin'].includes(role)) {
+      setFeedback({ kind: 'error', text: 'Pemulihan hanya dapat dilakukan oleh akun admin yang masih aktif.' })
       return
     }
 
@@ -393,8 +393,8 @@ const exportedAt =
             <h1>Pengaturan</h1>
           </div>
           <div className="admin-user">
-            <div className="admin-user-avatar">{role === 'owner' ? 'P' : 'A'}</div>
-            <div><strong>Admin Ononan Batik</strong><span>{role === 'owner' ? 'Pemilik Toko' : 'Admin'}</span></div>
+            <div className="admin-user-avatar">A</div>
+            <div><strong>Admin Ononan Batik</strong><span>Akses admin aktif</span></div>
           </div>
         </header>
 
@@ -475,9 +475,9 @@ const exportedAt =
               <input ref={fileInputRef} className="admin-settings-file-input" type="file" accept="application/json,.json" onChange={handleBackupFileChange} disabled={restoring} />
               {backupFile && <p className="admin-settings-smallprint">File dipilih: {backupFile.name} ({(backupFile.size / 1024).toFixed(1)} KB)</p>}
               <div className="admin-settings-actions">
-                <button className="admin-outline-button admin-settings-danger" type="button" onClick={() => void handleRestoreBackup()} disabled={!backupFile || restoring || role !== 'owner'}>{restoring ? 'Memulihkan...' : 'Pulihkan Backup JSON'}</button>
+                <button className="admin-outline-button admin-settings-danger" type="button" onClick={() => void handleRestoreBackup()} disabled={!backupFile || restoring || !['owner', 'admin'].includes(role)}>{restoring ? 'Memulihkan...' : 'Pulihkan Backup JSON'}</button>
               </div>
-              {role !== 'owner' && <p className="admin-settings-smallprint">Hanya akun Pemilik Toko (owner) yang dapat memulihkan backup.</p>}
+              {!['owner', 'admin'].includes(role) && <p className="admin-settings-smallprint">Hanya akun admin aktif yang dapat memulihkan backup.</p>}
               <p className="admin-settings-smallprint">Batas ukuran file pemulihan di halaman ini: 20 MB. Untuk pemulihan database skala penuh atau file yang lebih besar, gunakan backup resmi Supabase.</p>
             </section>
 

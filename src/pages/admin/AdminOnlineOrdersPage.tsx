@@ -34,6 +34,7 @@ type OnlineOrder = {
   payment_status: string
   fulfillment_status: string
   created_at: string
+  stock_reserved_until: string | null
   stock_released_at: string | null
   shipping_confirmed_at: string | null
   rejection_reason: string | null
@@ -76,8 +77,6 @@ export default function AdminOnlineOrdersPage() {
   const [printingOrderId, setPrintingOrderId] = useState<string | null>(null)
 
   const loadOrders = useCallback(async () => {
-    setLoading(true)
-    setError('')
     try {
       const { data: { session }, error: sessionError } = await supabase.auth.getSession()
       if (sessionError || !session) { navigate('/admin/login', { replace: true }); return }
@@ -89,9 +88,16 @@ export default function AdminOnlineOrdersPage() {
         return
       }
 
+      // Bersihkan reservasi online yang sudah lewat 24 jam sebelum daftar pesanan dimuat.
+      // Fungsi database memeriksa ulang hak akses admin di sisi server.
+      const { error: releaseError } = await supabase.rpc('admin_release_expired_online_reservations')
+      if (releaseError) {
+        throw new Error(`Pembaruan reservasi kedaluwarsa gagal: ${releaseError.message}`)
+      }
+
       const { data: orderRows, error: ordersError } = await supabase
         .from('orders')
-        .select('id, order_number, customer_name, customer_phone, customer_address, notes, subtotal, shipping_cost, total_amount, payment_method, payment_status, fulfillment_status, created_at, stock_released_at, shipping_confirmed_at, rejection_reason, exclude_from_reports')
+        .select('id, order_number, customer_name, customer_phone, customer_address, notes, subtotal, shipping_cost, total_amount, payment_method, payment_status, fulfillment_status, created_at, stock_reserved_until, stock_released_at, shipping_confirmed_at, rejection_reason, exclude_from_reports')
         .eq('channel', 'online')
         .order('created_at', { ascending: false })
         .limit(100)
@@ -126,8 +132,19 @@ export default function AdminOnlineOrdersPage() {
     }
   }, [navigate])
 
-  useEffect(() => { void loadOrders() }, [loadOrders, reloadKey])
+  useEffect(() => {
+    // Jadwalkan pemuatan setelah effect selesai agar tidak memicu setState sinkron.
+    const timer = window.setTimeout(() => {
+      void loadOrders()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [loadOrders, reloadKey])
 
+  function refreshOrders() {
+    setLoading(true)
+    setError('')
+    setReloadKey((key) => key + 1)
+  }
 
   useEffect(() => {
     if (!printingOrderId) return
@@ -162,7 +179,7 @@ export default function AdminOnlineOrdersPage() {
       })
       if (rpcError) throw new Error(rpcError.message)
       setMessage(`Pesanan ${order.order_number} dikonfirmasi. Pembayaran, ongkir, dan total akhir sudah tercatat.`)
-      setReloadKey((key) => key + 1)
+      refreshOrders()
     } catch (err) {
       console.error('Konfirmasi pesanan melalui WhatsApp gagal:', err)
       setError(err instanceof Error ? `Konfirmasi gagal: ${err.message}` : 'Konfirmasi gagal. Muat ulang dan periksa status pesanan.')
@@ -191,7 +208,7 @@ export default function AdminOnlineOrdersPage() {
       })
       if (rpcError) throw new Error(rpcError.message)
       setMessage(`Pesanan ${order.order_number} ditolak. Alasan tersimpan dan stok dikembalikan bila masih direservasi.`)
-      setReloadKey((key) => key + 1)
+      refreshOrders()
     } catch (err) {
       console.error('Penolakan pesanan online gagal:', err)
       setError(err instanceof Error ? `Penolakan gagal: ${err.message}` : 'Penolakan gagal. Muat ulang dan periksa status pesanan.')
@@ -233,7 +250,7 @@ export default function AdminOnlineOrdersPage() {
             <p className="aonline-subtitle">Cocokkan pembayaran dan ongkir melalui WhatsApp, lalu konfirmasi satu kali di website.</p>
           </div>
           <div className="aonline-header-actions">
-            <button type="button" className="admin-outline-button" onClick={() => setReloadKey((key) => key + 1)} disabled={loading}>Muat ulang</button>
+            <button type="button" className="admin-outline-button" onClick={refreshOrders} disabled={loading}>Muat ulang</button>
           </div>
         </header>
         {message && <div className="admin-data-success" role="status">{message}</div>}
@@ -287,6 +304,10 @@ export default function AdminOnlineOrdersPage() {
                   <div className="aonline-customer-grid">
                     <div><span>Pelanggan</span><strong>{order.customer_name}</strong></div>
                     <div><span>WhatsApp</span><strong>{order.customer_phone || '—'}</strong></div>
+                    {order.stock_reserved_until && !order.stock_released_at && order.payment_status !== 'paid' && (
+                      <div><span>Batas reservasi stok (24 jam)</span><strong>{dateLabel(order.stock_reserved_until)}</strong></div>
+                    )}
+                    {order.stock_released_at && <div><span>Status stok</span><strong>Stok sudah dikembalikan</strong></div>}
                     <div className="aonline-address"><span>Alamat</span><strong>{order.customer_address || '—'}</strong></div>
                     {order.notes && <div className="aonline-address"><span>Catatan / ukuran yang diminta</span><strong className="aonline-preserve-lines">{order.notes}</strong></div>}
                   </div>

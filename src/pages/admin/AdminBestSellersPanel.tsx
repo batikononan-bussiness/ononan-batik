@@ -11,7 +11,6 @@ export default function AdminBestSellersPanel() {
 
   useEffect(() => {
     let active = true
-    setLoading(true)
     fetchBestSellerStats().then((result) => {
       if (!active) return
       if (result.error) {
@@ -31,6 +30,12 @@ export default function AdminBestSellersPanel() {
     return () => { active = false }
   }, [reloadKey])
 
+  function handleReload() {
+    setLoading(true)
+    setError('')
+    setReloadKey((key) => key + 1)
+  }
+
   return (
     <section className="admin-report-panel admin-best-seller-panel">
       <div className="admin-report-panel-heading">
@@ -38,7 +43,7 @@ export default function AdminBestSellersPanel() {
           <h2>Best Seller Keseluruhan</h2>
           <p>TOP 3 produk berdasarkan seluruh penjualan valid, beserta motif terlaris tiap produk.</p>
         </div>
-        <button className="admin-outline-button" type="button" onClick={() => setReloadKey((key) => key + 1)} disabled={loading}>
+        <button className="admin-outline-button" type="button" onClick={handleReload} disabled={loading}>
           {loading ? 'Memuat...' : 'Muat ulang'}
         </button>
       </div>

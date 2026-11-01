@@ -577,8 +577,6 @@ async function handlePhotoUpload(
   setPageError('')
   setMessage('')
 
-  let storagePath: string | null = null
-
   try {
     const extension =
       photoFile.type === 'image/jpeg'
@@ -587,8 +585,7 @@ async function handlePhotoUpload(
           ? 'png'
           : 'webp'
 
-    storagePath =
-      `${photoTarget.id}/${crypto.randomUUID()}.${extension}`
+    const storagePath = `${photoTarget.id}/${crypto.randomUUID()}.${extension}`
 
     const { error: uploadError } = await supabase.storage
       .from('product-images')
@@ -615,7 +612,6 @@ async function handlePhotoUpload(
         .from('product-images')
         .remove([storagePath])
 
-      storagePath = null
       setPageError(
         `Gagal memeriksa foto produk: ${existingError.message}`,
       )
@@ -642,7 +638,6 @@ async function handlePhotoUpload(
         .from('product-images')
         .remove([storagePath])
 
-      storagePath = null
       setPageError(
         `Foto terunggah, tetapi pencatatan gagal: ${insertError.message}`,
       )

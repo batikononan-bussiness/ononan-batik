@@ -1,4 +1,4 @@
-import { showAppConfirm } from '../../components/AppConfirmDialog'
+import { showAppConfirm } from '../../lib/showAppConfirm'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'

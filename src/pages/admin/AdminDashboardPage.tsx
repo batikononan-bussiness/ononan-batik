@@ -88,7 +88,6 @@ export default function AdminDashboardPage() {
   const navigate = useNavigate()
   const [summaryLoading, setSummaryLoading] = useState(true)
   const [displayName, setDisplayName] = useState('Admin')
-  const [role, setRole] = useState('')
   const [summary, setSummary] =
     useState<DashboardSummary>(initialSummary)
   const [dataError, setDataError] = useState('')
@@ -130,7 +129,6 @@ export default function AdminDashboardPage() {
         }
 
         setDisplayName(profile.display_name)
-        setRole(profile.role)
 
         const now = new Date()
         const startOfDay = new Date(now)
@@ -419,7 +417,7 @@ export default function AdminDashboardPage() {
             </div>
             <div>
               <strong>{displayName}</strong>
-              <span>{role === 'owner' ? 'Pemilik Toko' : 'Admin'}</span>
+              <span>Admin Toko</span>
             </div>
           </div>
         </header>

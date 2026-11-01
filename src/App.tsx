@@ -1012,8 +1012,10 @@ function OrderPage() {
     return () => { active = false }
   }, [])
 
+  /* eslint-disable react-hooks/set-state-in-effect -- URL product changes reset the old form while the next product loads. */
   useEffect(() => {
     let cancelled = false
+    // Reset the product form when the product query changes; this is intentional route-synchronization.
     setSubmitError(null)
     setRequestedSize('')
 
@@ -1050,6 +1052,7 @@ function OrderPage() {
 
     return () => { cancelled = true }
   }, [productId])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const activeVariants = product?.variants.filter((variant) => variant.is_active) ?? []
   // Promote only the configured top-selling motifs. All remaining motifs keep
@@ -1469,12 +1472,11 @@ function CartPage() {
 
   const productIdsKey = [...new Set(lines.map((line) => line.product_id))].sort().join('|')
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Cart changes trigger remote product loading and its loading indicator. */
   useEffect(() => {
     let cancelled = false
     if (!productIdsKey) {
-      setProductsById({})
-      setLoadError(null)
-      setLoadingProducts(false)
+      // The empty-cart view does not use product loading state or cached product details.
       return () => { cancelled = true }
     }
 
@@ -1501,6 +1503,7 @@ function CartPage() {
 
     return () => { cancelled = true }
   }, [productIdsKey])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const displayLines = lines.map((line, index) => {
     const product = productsById[line.product_id] ?? null
@@ -1808,11 +1811,11 @@ function OrderTrackingPage() {
     return () => { cancelled = true }
   }, [orderNumber, accessToken, refreshKey])
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Review loading/error state follows the selected tracking order. */
   useEffect(() => {
     let active = true
     if (!order || !orderNumber || !accessToken) {
-      setReviewStatus(null)
-      setReviewLoading(false)
+      // Review UI is only rendered for a valid tracked order; no state reset is needed here.
       return () => { active = false }
     }
 
@@ -1840,6 +1843,7 @@ function OrderTrackingPage() {
 
     return () => { active = false }
   }, [order, orderNumber, accessToken])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   async function handleSubmitCustomerReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -2026,14 +2030,11 @@ function OrderTrackingPage() {
 }
 
 function CustomerOrderHistoryPage() {
-  const [savedOrders, setSavedOrders] = useState<SavedCustomerOrder[]>([])
+  const [savedOrders, setSavedOrders] = useState<SavedCustomerOrder[]>(() => readSavedCustomerOrders())
   const [statuses, setStatuses] = useState<Record<string, { order: OnlineOrderStatus | null; error: string | null }>>({})
   const [loading, setLoading] = useState(true)
   const [refreshKey, setRefreshKey] = useState(0)
 
-  useEffect(() => {
-    setSavedOrders(readSavedCustomerOrders())
-  }, [])
 
   useEffect(() => {
     let cancelled = false
