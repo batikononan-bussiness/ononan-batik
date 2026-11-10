@@ -1,0 +1,91 @@
+.ob-toggle {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--admin-brown-900, #332218);
+  cursor: pointer;
+}
+
+.ob-toggle-copy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.ob-toggle-copy strong {
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.ob-toggle-copy small {
+  color: #806f61;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ob-toggle-input {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+.ob-toggle-track {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 50px;
+  width: 50px;
+  height: 29px;
+  align-items: center;
+  border: 1px solid #999;
+  border-radius: 999px;
+  background: #a5a5a5;
+  box-sizing: border-box;
+  transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.ob-toggle-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
+  transition: transform 180ms cubic-bezier(.2, .75, .25, 1);
+}
+
+.ob-toggle-input:checked + .ob-toggle-track {
+  border-color: #19b86b;
+  background: #19b86b;
+}
+
+.ob-toggle-input:checked + .ob-toggle-track .ob-toggle-thumb {
+  transform: translateX(21px);
+}
+
+.ob-toggle-input:focus-visible + .ob-toggle-track {
+  outline: 3px solid rgba(25, 184, 107, .25);
+  outline-offset: 3px;
+}
+
+.ob-toggle--disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ob-toggle-track, .ob-toggle-thumb { transition: none; }
+}

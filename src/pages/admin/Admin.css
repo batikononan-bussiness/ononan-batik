@@ -1000,20 +1000,10 @@
   background: #fcf7f0;
 }
 
-.admin-checkbox-field {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--admin-brown-900);
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.admin-checkbox-field input {
-  width: 16px;
-  min-height: 16px;
-  margin: 0;
-  accent-color: var(--admin-brown-800);
+.admin-switch-field {
+  padding: 12px 14px;
+  border: 1px solid var(--admin-line, #d8c5b2);
+  background: #fffaf4;
 }
 
 .admin-product-photo-gallery {

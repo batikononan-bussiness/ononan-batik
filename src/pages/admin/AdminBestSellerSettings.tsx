@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabaseClient'
+import ToggleSwitch from '../../components/ToggleSwitch'
 
 export default function AdminBestSellerSettings({ userId }: { userId: string }) {
   const [enabled, setEnabled] = useState(true)
@@ -70,10 +71,14 @@ export default function AdminBestSellerSettings({ userId }: { userId: string }) 
       <p className="admin-settings-description">Atur apakah jumlah unit terjual ditampilkan kepada pelanggan pada katalog dan pilihan motif. Pengaturan ini hanya menyembunyikan atau menampilkan angka penjualan; perhitungan dan label Best Seller tetap berjalan otomatis.</p>
       {loading ? <p>Memuat pengaturan...</p> : (
         <>
-          <label className="admin-best-seller-toggle-row">
-            <span><strong>Tampilkan jumlah terjual kepada pelanggan</strong><small>{enabled ? 'Aktif — pelanggan melihat jumlah unit terjual.' : 'Nonaktif — jumlah terjual disembunyikan dari pelanggan.'}</small></span>
-            <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
-          </label>
+          <div className="admin-best-seller-toggle-row">
+            <ToggleSwitch
+              label="Tampilkan jumlah terjual kepada pelanggan"
+              description={enabled ? 'Aktif — pelanggan melihat jumlah unit terjual.' : 'Nonaktif — jumlah terjual disembunyikan dari pelanggan.'}
+              checked={enabled}
+              onChange={setEnabled}
+            />
+          </div>
           <div className="admin-settings-actions">
             <button className="admin-outline-button" type="button" onClick={() => void saveSetting()} disabled={saving}>{saving ? 'Menyimpan...' : 'Simpan pengaturan'}</button>
           </div>

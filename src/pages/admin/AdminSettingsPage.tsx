@@ -10,6 +10,7 @@ import './Admin.css'
 import './AdminSettings.css'
 import AdminBestSellerSettings from './AdminBestSellerSettings'
 import '../../BestSeller.css'
+import { showAppConfirm } from '../../lib/showAppConfirm'
 
 type BackupTableName = 'orders' | 'order_items' | 'payments' | 'stock_movements' | 'order_status_history'
 type BackupTables = Record<BackupTableName, Record<string, unknown>[]>
@@ -352,9 +353,18 @@ const exportedAt =
   typeof backupMetadata.exported_at === 'string'
     ? backupMetadata.exported_at
     : 'waktu tidak tercatat'
-      const confirmed = window.confirm(
-        `Pulihkan ${rowCount.toLocaleString('id-ID')} catatan dari backup ${exportedAt}?\n\nPemulihan hanya menambahkan catatan yang belum ada berdasarkan ID. Data yang sudah ada tidak ditimpa dan tidak dihapus. Jumlah stok saat ini tidak diubah. Lanjutkan?`,
-      )
+      const confirmed = await showAppConfirm({
+        title: 'Pulihkan backup penjualan?',
+        description: 'Pemulihan hanya menambahkan catatan yang belum ada berdasarkan ID. Data yang sudah ada tidak ditimpa dan tidak dihapus. Jumlah stok saat ini tidak diubah.',
+        details: [
+          `Jumlah catatan: ${rowCount.toLocaleString('id-ID')}`,
+          `Waktu backup: ${exportedAt}`,
+        ],
+        tone: 'warning',
+        icon: 'restore',
+        confirmLabel: 'Pulihkan data',
+        cancelLabel: 'Batal',
+      })
       if (!confirmed) return
 
       const { data, error } = await supabase.rpc('admin_restore_sales_backup', { p_backup: parsed as unknown as never })

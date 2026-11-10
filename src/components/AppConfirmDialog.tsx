@@ -10,6 +10,7 @@ export type AppConfirmOptions = {
   details?: string | string[]
   confirmLabel?: string
   cancelLabel?: string
+  showCancel?: boolean
   tone?: AppConfirmTone
   icon?: AppConfirmIcon
 }
@@ -57,13 +58,15 @@ export default function AppConfirmDialog({ options, onResolve }: AppConfirmDialo
   const titleId = useId()
   const descriptionId = useId()
   const cancelButtonRef = useRef<HTMLButtonElement>(null)
+  const confirmButtonRef = useRef<HTMLButtonElement>(null)
   const details = Array.isArray(options.details)
     ? options.details
     : options.details ? [options.details] : []
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    cancelButtonRef.current?.focus()
+    if (options.showCancel === false) confirmButtonRef.current?.focus()
+    else cancelButtonRef.current?.focus()
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
@@ -75,7 +78,7 @@ export default function AppConfirmDialog({ options, onResolve }: AppConfirmDialo
       document.removeEventListener('keydown', handleKeyDown)
       previousFocus?.focus()
     }
-  }, [onResolve])
+  }, [onResolve, options.showCancel])
 
   return (
     <div
@@ -102,15 +105,18 @@ export default function AppConfirmDialog({ options, onResolve }: AppConfirmDialo
           </div>
         )}
         <div className="ob-confirm-actions">
+          {options.showCancel !== false && (
+            <button
+              ref={cancelButtonRef}
+              className="ob-confirm-button ob-confirm-button--secondary"
+              type="button"
+              onClick={() => onResolve(false)}
+            >
+              {options.cancelLabel ?? 'Batal'}
+            </button>
+          )}
           <button
-            ref={cancelButtonRef}
-            className="ob-confirm-button ob-confirm-button--secondary"
-            type="button"
-            onClick={() => onResolve(false)}
-          >
-            {options.cancelLabel ?? 'Batal'}
-          </button>
-          <button
+            ref={confirmButtonRef}
             className={`ob-confirm-button ob-confirm-button--primary ob-confirm-button--${options.tone ?? 'neutral'}`}
             type="button"
             onClick={() => onResolve(true)}

@@ -8,6 +8,7 @@ import SearchIcon from '../../components/SearchIcon'
 import AdminEmptySearchState from '../../components/AdminEmptySearchState'
 import '../../SearchStyles.css'
 import '../../AdminSearchFix.css'
+import { showAppConfirm } from '../../lib/showAppConfirm'
 
 type OrderItem = {
   id: string
@@ -166,9 +167,19 @@ export default function AdminOnlineOrdersPage() {
       return
     }
     const finalTotal = Number(order.subtotal) + cost
-    const confirmed = window.confirm(
-      `Konfirmasi pesanan ${order.order_number}?\n\nProduk: ${rupiah(order.subtotal)}\nOngkos kirim: ${rupiah(cost)}\nTotal: ${rupiah(finalTotal)}\n\nTindakan ini menandai pembayaran sebagai LUNAS berdasarkan konfirmasi WhatsApp dan mengubah status menjadi barang sedang diantar. Pastikan pembayaran sudah benar-benar diterima.`,
-    )
+    const confirmed = await showAppConfirm({
+      title: `Konfirmasi pesanan ${order.order_number}?`,
+      description: 'Tindakan ini menandai pembayaran sebagai LUNAS berdasarkan konfirmasi WhatsApp dan mengubah status menjadi barang sedang diantar. Pastikan pembayaran sudah benar-benar diterima.',
+      details: [
+        `Produk: ${rupiah(order.subtotal)}`,
+        `Ongkos kirim: ${rupiah(cost)}`,
+        `Total: ${rupiah(finalTotal)}`,
+      ],
+      tone: 'success',
+      icon: 'truck',
+      confirmLabel: 'Konfirmasi pesanan',
+      cancelLabel: 'Periksa lagi',
+    })
     if (!confirmed) return
 
     setBusyOrder(order.order_number); setError(''); setMessage('')
@@ -198,7 +209,16 @@ export default function AdminOnlineOrdersPage() {
       setError('Alasan penolakan maksimal 500 karakter.')
       return
     }
-    if (!window.confirm(`Tolak pesanan ${order.order_number}?\n\nAlasan: ${reason}\n\nStok reservasi akan dikembalikan dan pesanan tidak dihitung sebagai penjualan.`)) return
+    const confirmed = await showAppConfirm({
+      title: `Tolak pesanan ${order.order_number}?`,
+      description: 'Stok reservasi akan dikembalikan dan pesanan tidak dihitung sebagai penjualan.',
+      details: [`Alasan penolakan: ${reason}`],
+      tone: 'danger',
+      icon: 'alert',
+      confirmLabel: 'Tolak pesanan',
+      cancelLabel: 'Kembali',
+    })
+    if (!confirmed) return
 
     setBusyOrder(order.order_number); setError(''); setMessage('')
     try {

@@ -7,6 +7,7 @@ import SearchIcon from '../../components/SearchIcon'
 import AdminEmptySearchState from '../../components/AdminEmptySearchState'
 import '../../SearchStyles.css'
 import '../../AdminSearchFix.css'
+import { showAppConfirm } from '../../lib/showAppConfirm'
 
 type InventoryVariant = {
   id: string
@@ -302,9 +303,15 @@ export default function AdminTransactionsPage() {
       }
     }
 
-    const confirmed = window.confirm(
-      `Konfirmasi transaksi offline sebesar ${rupiah(cartTotal)}? Transaksi akan langsung dicatat sebagai LUNAS dan stok akan berkurang. Lanjutkan hanya jika pembayaran sudah diterima.`,
-    )
+    const confirmed = await showAppConfirm({
+      title: 'Catat transaksi offline?',
+      description: 'Transaksi akan langsung dicatat sebagai LUNAS dan stok akan berkurang. Lanjutkan hanya jika pembayaran sudah diterima.',
+      details: [`Total transaksi: ${rupiah(cartTotal)}`],
+      tone: 'success',
+      icon: 'receipt',
+      confirmLabel: 'Catat transaksi',
+      cancelLabel: 'Periksa lagi',
+    })
     if (!confirmed) return
 
     setSubmitting(true)

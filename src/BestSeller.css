@@ -139,18 +139,10 @@
   .public-best-seller-motif-placeholder { width: 76px; height: 76px; }
 }
 .admin-best-seller-toggle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
   padding: 16px 0;
   border-top: 1px solid #eadfd4;
   color: #36251a;
-  cursor: pointer;
 }
-.admin-best-seller-toggle-row span { display: grid; gap: 5px; }
-.admin-best-seller-toggle-row small { color: #7d6c5d; line-height: 1.5; }
-.admin-best-seller-toggle-row input { width: 20px; height: 20px; accent-color: #60432f; flex: 0 0 auto; }
 @media (max-width: 520px) {
   .admin-best-seller-row { grid-template-columns: 60px minmax(0, 1fr); gap: 10px; }
   .admin-best-seller-product-image { width: 60px; height: 60px; }

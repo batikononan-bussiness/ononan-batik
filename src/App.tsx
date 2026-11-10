@@ -1,5 +1,6 @@
 
 import GlobalLoadingOverlay from './components/GlobalLoadingOverlay'
+import { showAppConfirm } from './lib/showAppConfirm'
 import AdminTransactionsPage from './pages/admin/AdminTransactionsPage'
 import AdminProductsStockPage from './pages/admin/AdminProductsStockPage'
 import AdminLoginPage from './pages/admin/AdminLoginPage'
@@ -1878,7 +1879,16 @@ function OrderTrackingPage() {
 
   async function handleCancelOrder() {
     if (!order) return
-    if (!window.confirm(`Batalkan pesanan ${order.order_number}? Tindakan ini tidak dapat dibatalkan dan stok yang masih direservasi akan dikembalikan.`)) return
+    const confirmed = await showAppConfirm({
+      title: 'Batalkan pesanan?',
+      description: 'Tindakan ini tidak dapat dibatalkan. Stok yang masih direservasi akan dikembalikan.',
+      details: [`Nomor pesanan: ${order.order_number}`],
+      tone: 'danger',
+      icon: 'alert',
+      confirmLabel: 'Batalkan pesanan',
+      cancelLabel: 'Jangan batalkan',
+    })
+    if (!confirmed) return
     setCancelling(true)
     setError('')
     setMessage('')

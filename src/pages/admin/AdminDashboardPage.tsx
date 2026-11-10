@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabaseClient'
 import './Admin.css'
 import './AdminDashboardTrends.css'
 import AdminSidebar from './AdminSidebar'
+import { showAppConfirm } from '../../lib/showAppConfirm'
 
 type DashboardSummary = {
   todaySales: number
@@ -354,7 +355,14 @@ export default function AdminDashboardPage() {
     const { error } = await supabase.auth.signOut()
 
     if (error) {
-      window.alert('Gagal keluar. Silakan coba kembali.')
+      await showAppConfirm({
+        title: 'Gagal keluar',
+        description: 'Silakan coba kembali.',
+        tone: 'warning',
+        icon: 'alert',
+        confirmLabel: 'Mengerti',
+        showCancel: false,
+      })
       return
     }
 

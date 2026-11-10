@@ -9,6 +9,8 @@ import SearchIcon from '../../components/SearchIcon'
 import AdminEmptySearchState from '../../components/AdminEmptySearchState'
 import '../../SearchStyles.css'
 import '../../AdminSearchFix.css'
+import { showAppConfirm } from '../../lib/showAppConfirm'
+import ToggleSwitch from '../../components/ToggleSwitch'
 
 type Category = {
   id: string
@@ -678,9 +680,15 @@ async function handlePhotoUpload(
       return
     }
 
-    const confirmed = window.confirm(
-      `Sembunyikan "${product.name}" dari katalog pelanggan?\n\nProduk tidak dihapus permanen. Riwayat transaksi, detail penjualan, dan pergerakan stok tetap disimpan. Produk dapat diaktifkan lagi lewat Edit Produk.`,
-    )
+    const confirmed = await showAppConfirm({
+      title: 'Sembunyikan produk dari katalog?',
+      description: 'Produk tidak dihapus permanen. Riwayat transaksi, detail penjualan, dan pergerakan stok tetap disimpan. Produk dapat diaktifkan lagi lewat Edit Produk.',
+      details: [`Produk: ${product.name}`],
+      tone: 'warning',
+      icon: 'archive',
+      confirmLabel: 'Sembunyikan produk',
+      cancelLabel: 'Batal',
+    })
     if (!confirmed) return
 
     setPageError('')
@@ -1010,9 +1018,15 @@ async function handlePhotoUpload(
   }
 
   async function handleDeletePhoto(product: Product, image: ProductImage) {
-    const confirmed = window.confirm(
-      `Hapus foto ini dari produk "${product.name}"? Tindakan ini tidak dapat dibatalkan.`,
-    )
+    const confirmed = await showAppConfirm({
+      title: 'Hapus foto produk?',
+      description: 'Foto ini akan dihapus dari galeri produk dan tindakan ini tidak dapat dibatalkan.',
+      details: [`Produk: ${product.name}`],
+      tone: 'danger',
+      icon: 'trash',
+      confirmLabel: 'Hapus foto',
+      cancelLabel: 'Jangan hapus',
+    })
     if (!confirmed) return
 
     setDeletingPhotoId(image.id)
@@ -1589,14 +1603,14 @@ async function handlePhotoUpload(
                           />
                           <small>Atur khusus untuk {product.name}. Hanya motif dengan penjualan minimal 1 unit yang diberi label.</small>
                         </label>
-                        <label className="admin-checkbox-field admin-field-full">
-                          <input
-                            type="checkbox"
+                        <div className="admin-field-full admin-switch-field">
+                          <ToggleSwitch
+                            label="Produk aktif"
+                            description="Aktifkan agar produk tampil dan bisa dibeli pelanggan di katalog."
                             checked={editProductActive}
-                            onChange={(event) => setEditProductActive(event.target.checked)}
+                            onChange={setEditProductActive}
                           />
-                          Produk aktif dan boleh ditampilkan di katalog
-                        </label>
+                        </div>
                         <div className="admin-form-actions admin-field-full">
                           <button
                             type="button"
@@ -2016,14 +2030,14 @@ async function handlePhotoUpload(
                                     />
                                     <small className="admin-empty-note">Kosongkan jika foto saat ini tidak ingin diubah. Maksimal 5 MB.</small>
                                   </label>
-                                  <label className="admin-checkbox-field admin-field-full">
-                                    <input
-                                      type="checkbox"
+                                  <div className="admin-field-full admin-switch-field">
+                                    <ToggleSwitch
+                                      label="Varian aktif"
+                                      description="Aktifkan agar motif ini dapat dipilih dan dipesan pelanggan."
                                       checked={editVariantActive}
-                                      onChange={(event) => setEditVariantActive(event.target.checked)}
+                                      onChange={setEditVariantActive}
                                     />
-                                    Varian aktif dan dapat dipesan
-                                  </label>
+                                  </div>
                                 </div>
                                 <p className="admin-empty-note">
                                   Jumlah stok tidak diedit di sini agar perubahan stok tetap tercatat di riwayat inventaris. Gunakan Restock untuk menambah stok.

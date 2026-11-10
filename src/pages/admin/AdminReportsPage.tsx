@@ -469,7 +469,14 @@ export default function AdminReportsPage() {
   async function handleLogout() {
     const { error: logoutError } = await supabase.auth.signOut()
     if (logoutError) {
-      window.alert('Gagal keluar. Silakan coba kembali.')
+      await showAppConfirm({
+        title: 'Gagal keluar',
+        description: 'Silakan coba kembali.',
+        tone: 'warning',
+        icon: 'alert',
+        confirmLabel: 'Mengerti',
+        showCancel: false,
+      })
       return
     }
     navigate('/admin/login', { replace: true })
