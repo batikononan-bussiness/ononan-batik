@@ -52,6 +52,8 @@ type CustomerReview = {
   rating: number
   review_text: string | null
   created_at: string
+  fulfillment_status?: string | null
+  rejection_reason?: string | null
 }
 
 type SalesItem = {
@@ -315,7 +317,28 @@ export default function AdminReportsPage() {
           setCustomerReviews([])
           setReviewsError(`Ulasan belum dapat dimuat: ${reviewsQueryError.message}. Pastikan SQL migrasi rating sudah dijalankan.`)
         } else {
-          setCustomerReviews((reviewRows ?? []) as CustomerReview[])
+          const reviewOrderIds = [...new Set((reviewRows ?? []).map((review) => String(review.order_id)).filter(Boolean))]
+          let reviewOrderInfo: Array<{ id: string; fulfillment_status: string; rejection_reason: string | null }> = []
+          if (reviewOrderIds.length > 0) {
+            const { data: relatedOrders, error: relatedOrdersError } = await supabase
+              .from('orders')
+              .select('id, fulfillment_status, rejection_reason')
+              .in('id', reviewOrderIds)
+            if (relatedOrdersError) {
+              console.warn('Status pesanan pada daftar ulasan belum dapat dimuat:', relatedOrdersError.message)
+            } else {
+              reviewOrderInfo = (relatedOrders ?? []) as typeof reviewOrderInfo
+            }
+          }
+          const reviewOrderInfoById = new Map(reviewOrderInfo.map((order) => [order.id, order]))
+          setCustomerReviews((reviewRows ?? []).map((review) => {
+            const relatedOrder = reviewOrderInfoById.get(String(review.order_id))
+            return {
+              ...(review as CustomerReview),
+              fulfillment_status: relatedOrder?.fulfillment_status ?? null,
+              rejection_reason: relatedOrder?.rejection_reason ?? null,
+            }
+          }))
           setReviewsError('')
         }
         setReviewsLoading(false)
@@ -798,7 +821,7 @@ if (!confirmed) return
           <div className="admin-report-panel-heading admin-customer-reviews-heading">
             <div>
               <h2>Notifikasi & Ulasan Pelanggan</h2>
-              <p>Rating dan komentar yang dikirim pelanggan dari halaman cek pesanan. Ulasan bersifat opsional.</p>
+              <p>Rating, ulasan, dan laporan pelanggan dari halaman cek pesanan. Laporan pesanan yang ditolak admin ditandai di bawah.</p>
             </div>
             <button type="button" className="admin-outline-button" onClick={() => setReloadKey((key) => key + 1)} disabled={reviewsLoading}>
               {reviewsLoading ? 'Memuat...' : 'Muat ulang ulasan'}
@@ -808,7 +831,7 @@ if (!confirmed) return
           {reviewsLoading ? (
             <div className="admin-report-empty">Memuat ulasan pelanggan...</div>
           ) : customerReviews.length === 0 ? (
-            <div className="admin-report-empty">Belum ada rating atau ulasan dari pelanggan. Pesanan tanpa ulasan tidak akan muncul di sini.</div>
+            <div className="admin-report-empty">Belum ada rating, ulasan, atau laporan dari pelanggan. Masukan yang dikirim melalui halaman cek pesanan akan muncul di sini.</div>
           ) : (
             <>
               <div className="admin-customer-reviews-summary">
@@ -824,6 +847,11 @@ if (!confirmed) return
                       <div>
                         <strong>{review.customer_name || 'Pelanggan'}</strong>
                         <span className="admin-customer-review-order">Pesanan {review.order_number}</span>
+                        {review.fulfillment_status === 'cancelled' && review.rejection_reason ? (
+                          <span className="admin-customer-review-kind admin-customer-review-kind--report">Laporan · Pesanan ditolak admin</span>
+                        ) : (
+                          <span className="admin-customer-review-kind">Rating / ulasan</span>
+                        )}
                       </div>
                       <time dateTime={review.created_at}>{new Date(review.created_at).toLocaleString('id-ID')}</time>
                     </div>

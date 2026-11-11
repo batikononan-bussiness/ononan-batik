@@ -1,0 +1,184 @@
+.order-status-experience {
+  display: flex;
+  min-height: 500px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+  padding: clamp(30px, 5vw, 58px) clamp(18px, 4vw, 42px);
+  margin: 0;
+  overflow: hidden;
+  text-align: center;
+  border: 1px solid rgba(137, 100, 72, .18);
+  background: linear-gradient(180deg, #fffdf9 0%, #f8f1e9 100%);
+  animation: order-status-rise .72s cubic-bezier(.2, .75, .25, 1) both;
+}
+.order-status-experience__visual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(170px, 20vw, 240px);
+  height: clamp(170px, 20vw, 240px);
+  margin: 0 auto 6px;
+  animation: order-status-pop .72s cubic-bezier(.2, .8, .2, 1) both;
+}
+.order-status-experience__ring {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+}
+.order-status-experience__ring--outer {
+  inset: 0;
+  opacity: .9;
+  animation: order-status-ring-in .75s ease both, order-status-breathe 3s ease-in-out .9s infinite;
+}
+.order-status-experience__ring--middle { inset: 10%; opacity: .96; animation: order-status-ring-in .65s .08s ease both; }
+.order-status-experience__ring--inner { inset: 21%; display: grid; place-items: center; animation: order-status-ring-in .55s .16s ease both; }
+.order-status-experience__ring--inner svg { width: 68%; height: 68%; overflow: visible; }
+.order-status-experience__ring--inner path { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.order-status-check-path { stroke-dasharray: 70; stroke-dashoffset: 70; animation: order-status-draw .55s .48s ease-out forwards; }
+.order-status-cross-path { stroke-dasharray: 70; stroke-dashoffset: 70; animation: order-status-draw .45s .42s ease-out forwards; }
+.order-status-cancel-path { stroke-dasharray: 140; stroke-dashoffset: 140; animation: order-status-draw .65s .38s ease-out forwards; }
+.order-status-pending-path { stroke-dasharray: 140; stroke-dashoffset: 140; animation: order-status-draw .65s .38s ease-out forwards; }
+
+.order-status-experience--paid .order-status-experience__ring--outer,
+.order-status-experience--created .order-status-experience__ring--outer { background: #a5edb8; }
+.order-status-experience--paid .order-status-experience__ring--middle,
+.order-status-experience--created .order-status-experience__ring--middle { background: #45c66f; }
+.order-status-experience--paid .order-status-experience__ring--inner,
+.order-status-experience--created .order-status-experience__ring--inner { background: #179b48; }
+.order-status-experience--rejected .order-status-experience__ring--outer { background: #f6d2cc; }
+.order-status-experience--rejected .order-status-experience__ring--middle { background: #df8b7e; }
+.order-status-experience--rejected .order-status-experience__ring--inner { background: #b94d40; }
+.order-status-experience--cancelled .order-status-experience__ring--outer { background: #e7e3dd; }
+.order-status-experience--cancelled .order-status-experience__ring--middle { background: #b8b1a8; }
+.order-status-experience--cancelled .order-status-experience__ring--inner { background: #77716a; }
+.order-status-experience--pending .order-status-experience__ring--outer { background: #eadbc8; }
+.order-status-experience--pending .order-status-experience__ring--middle { background: #bd9872; }
+.order-status-experience--pending .order-status-experience__ring--inner { background: #79583f; }
+
+.order-status-experience h2 {
+  margin: 4px 0 0;
+  color: #342319;
+  font: 800 clamp(23px, 3.4vw, 38px)/1.2 Arial, sans-serif;
+  letter-spacing: .035em;
+}
+.order-status-experience p {
+  max-width: 760px;
+  margin: 0;
+  color: #725c4a;
+  font-size: clamp(14px, 1.6vw, 18px);
+  line-height: 1.8;
+}
+.order-status-experience__number {
+  color: #8a735f;
+  font-size: 13px;
+  letter-spacing: .04em;
+  overflow-wrap: anywhere;
+}
+.order-status-experience__actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+  margin-top: 14px;
+}
+.order-status-experience__actions .button {
+  display: inline-flex !important;
+  min-width: 150px;
+  min-height: 50px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 20px !important;
+  border-radius: 0 !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  text-decoration: none !important;
+  opacity: 1 !important;
+}
+.order-status-experience__actions .button-primary {
+  border: 1px solid #4a3021 !important;
+  background: #4a3021 !important;
+  color: #fffaf4 !important;
+}
+.order-status-experience__actions .button-secondary,
+.order-status-receipt-toolbar .button-secondary,
+.order-status-refresh-actions .button-secondary {
+  border: 1px solid #98704e !important;
+  background: #fffaf4 !important;
+  color: #342319 !important;
+}
+.order-status-experience__actions .button-secondary:hover,
+.order-status-receipt-toolbar .button-secondary:hover,
+.order-status-refresh-actions .button-secondary:hover {
+  border-color: #60432f !important;
+  background: #f0e4d7 !important;
+  color: #251811 !important;
+}
+.order-status-experience__actions .order-status-cancel-button {
+  border: 1px solid #a94435 !important;
+  background: #fff7f5 !important;
+  color: #a13e31 !important;
+}
+.order-status-experience__actions .order-status-cancel-button:hover:not(:disabled) {
+  background: #f7e5e1 !important;
+}
+.order-status-experience__actions .button:disabled { cursor: not-allowed; opacity: .65 !important; }
+
+.order-status-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  width: 100%;
+  min-height: 150px;
+  padding: 28px;
+  margin: 0;
+  border: 1px solid rgba(137, 100, 72, .17);
+  background: rgba(255, 251, 246, .96);
+  color: #4b3021;
+  animation: order-status-rise .35s ease both;
+}
+.order-status-loading__spinner {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border: 3px solid rgba(139, 105, 77, .18);
+  border-top-color: #68432d;
+  border-right-color: #977052;
+  border-radius: 50%;
+  animation: order-status-spin .8s linear infinite;
+}
+.order-status-loading strong { display: block; color: #4b3021; font-size: 14px; }
+.order-status-loading p { margin: 5px 0 0; color: #8b7766; font-size: 12px; line-height: 1.6; }
+.order-status-loading--compact { min-height: 66px; justify-content: flex-start; padding: 14px 16px; margin: 10px 0; }
+.order-status-loading--compact .order-status-loading__spinner { width: 23px; height: 23px; border-width: 2px; }
+
+@keyframes order-status-rise { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes order-status-pop { 0% { opacity: 0; transform: translateY(16px) scale(.84); } 76% { opacity: 1; transform: translateY(-3px) scale(1.025); } 100% { transform: translateY(0) scale(1); } }
+@keyframes order-status-ring-in { from { opacity: 0; transform: scale(.68); } to { opacity: 1; transform: scale(1); } }
+@keyframes order-status-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
+@keyframes order-status-draw { to { stroke-dashoffset: 0; } }
+@keyframes order-status-spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 640px) {
+  .order-status-experience { min-height: 430px; gap: 13px; padding: 28px 16px; }
+  .order-status-experience__visual { width: 170px; height: 170px; }
+  .order-status-experience h2 { font-size: clamp(21px, 6vw, 28px); }
+  .order-status-experience p { font-size: 14px; }
+  .order-status-experience__actions { flex-direction: column; gap: 9px; }
+  .order-status-experience__actions .button { width: min(100%, 340px); }
+  .order-status-loading { align-items: flex-start; justify-content: flex-start; padding: 19px 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .order-status-experience, .order-status-experience__visual, .order-status-experience__ring,
+  .order-status-check-path, .order-status-cross-path, .order-status-cancel-path,
+  .order-status-pending-path, .order-status-loading, .order-status-loading__spinner {
+    animation: none !important;
+  }
+  .order-status-check-path, .order-status-cross-path, .order-status-cancel-path, .order-status-pending-path { stroke-dashoffset: 0; }
+}

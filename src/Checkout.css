@@ -870,3 +870,58 @@
 @media (max-width: 360px) {
   .checkout-motif-grid { grid-template-columns: 1fr; }
 }
+
+/* Halaman status pesanan dibuat terpisah dari nota, supaya tidak menumpuk. */
+.checkout-created.order-flow-panel {
+  width: 100%;
+  max-width: 1050px;
+  padding: clamp(18px, 3vw, 32px);
+  margin-inline: auto;
+}
+.order-status-receipt-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 18px;
+}
+.order-status-receipt-toolbar .button {
+  min-height: 46px;
+  padding: 0 18px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.order-status-receipt-toolbar .button-primary {
+  border: 1px solid #4a3021;
+  background: #4a3021;
+  color: #fffaf4;
+}
+.order-status-receipt-toolbar .button-secondary {
+  border: 1px solid #98704e !important;
+  background: #fffaf4 !important;
+  color: #342319 !important;
+}
+.order-status-refresh-actions {
+  justify-content: center;
+  margin-top: 14px;
+}
+.order-status-back-button {
+  color: #342319 !important;
+  background: #fffaf4 !important;
+  border: 1px solid #98704e !important;
+  opacity: 1 !important;
+  text-decoration: none !important;
+}
+.order-status-back-button:hover:not(:disabled) {
+  color: #251811 !important;
+  background: #f0e4d7 !important;
+  border-color: #60432f !important;
+}
+.order-status-cancel-button { color: #a13e31 !important; }
+.order-status-view-message { margin-top: 16px; }
+@media (max-width: 640px) {
+  .checkout-created.order-flow-panel { padding: 12px; }
+  .order-status-receipt-toolbar { flex-direction: column; align-items: stretch; }
+  .order-status-receipt-toolbar .button { width: 100%; }
+}

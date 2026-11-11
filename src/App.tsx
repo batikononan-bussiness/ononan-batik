@@ -24,6 +24,7 @@ import './OrderEmptyBackground.css'
 import './CustomerReviews.css'
 import './BestSeller.css'
 import SearchIcon from './components/SearchIcon'
+import OrderStatusExperience, { OrderStatusLoading } from './components/OrderStatusExperience'
 import './SearchStyles.css'
 import { createOnlineOrder, type CreatedOnlineOrder, type OnlinePaymentMethod } from './lib/checkout'
 import { cancelOnlineOrder, fetchOnlineOrderStatus, fetchCustomerOrderReview, submitCustomerOrderReview, type CustomerOrderReviewStatus, type OnlineOrderStatus } from './lib/orderTracking'
@@ -1375,7 +1376,7 @@ function OnlineOrderReceipt(props: OnlineOrderReceiptProps) {
     : cancelled
       ? 'PESANAN DIBATALKAN'
       : confirmed
-        ? completed ? '✓ PESANAN SELESAI' : props.fulfillmentStatus === 'shipped' ? '✓ PEMESANAN BERHASIL · BARANG SEDANG DIANTAR' : '✓ PEMBAYARAN DIKONFIRMASI'
+        ? completed ? '✓ PESANAN SELESAI' : props.fulfillmentStatus === 'shipped' ? '✓ PESANAN LUNAS · BARANG SEDANG DIANTAR' : '✓ PESANAN LUNAS'
         : 'PEMESANAN BERHASIL DICATAT · MENUNGGU KONFIRMASI ADMIN'
 
   return (
@@ -1429,12 +1430,12 @@ function OnlineOrderReceipt(props: OnlineOrderReceiptProps) {
 
       <div className="online-receipt-payment-meta">
         <div><span>Metode pembayaran</span><strong>{props.paymentMethod === 'bank_transfer' ? 'Transfer bank' : props.paymentMethod}</strong></div>
-        <div><span>Status pembayaran</span><strong>{confirmed ? 'Lunas · dikonfirmasi admin via WhatsApp' : rejected || cancelled ? 'Tidak diproses' : 'Menunggu konfirmasi admin'}</strong></div>
+        <div><span>Status pesanan</span><strong>{confirmed ? 'Lunas · dikonfirmasi admin via WhatsApp' : rejected || cancelled ? 'Tidak diproses' : 'Menunggu konfirmasi admin'}</strong></div>
       </div>
 
       {props.notes && <div className="order-receipt-notes"><strong>Catatan pesanan</strong><p>{props.notes}</p></div>}
       <p className="online-receipt-thanks">Terima kasih telah memesan di Ononan Batik.</p>
-      <p className="online-receipt-footnote">Nota ini adalah bukti pencatatan pesanan website. Pembayaran dinyatakan lunas setelah admin mengonfirmasi penerimaan pembayaran dan menyimpan konfirmasi di website.</p>
+      <p className="online-receipt-footnote">Nota ini adalah bukti pencatatan pesanan website. Pesanan dinyatakan lunas setelah admin memastikan pembayaran diterima dan menyimpan konfirmasi di website.</p>
       <div className="online-receipt-screen-actions">
         <button className="button button-primary" type="button" onClick={() => window.print()}>Cetak Nota / Simpan PDF</button>
         <span>Pilih “Save as PDF” pada jendela cetak untuk menyimpan nota.</span>
@@ -1462,6 +1463,7 @@ function CartPage() {
   const [notes, setNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [createdOrder, setCreatedOrder] = useState<CreatedOnlineOrder | null>(null)
+  const [showCreatedReceipt, setShowCreatedReceipt] = useState(false)
   const [submittedItems, setSubmittedItems] = useState<OrderReceiptItem[]>([])
 
   useEffect(() => {
@@ -1631,40 +1633,61 @@ function CartPage() {
         <p>{createdOrder ? 'Simpan nomor pesanan dan lanjutkan pelacakan setelah admin mengonfirmasi ongkos kirim.' : 'Gabungkan beberapa motif dalam satu pesanan, lalu isi data pengiriman satu kali.'}</p>
       </section>
 
+      {submitting && !createdOrder ? (
+        <section className="information-panel order-panel" aria-live="polite">
+          <OrderStatusLoading title="Menyimpan pesanan" description="Sedang menghubungi server dan mencatat pesanan. Indikator akan tetap tampil sampai server merespons." />
+        </section>
+      ) : null}
+
       {createdOrder ? (
-        <section className="information-panel order-panel checkout-created" role="status">
-          <span className="panel-kicker">PESANAN BERHASIL DICATAT</span>
-          <h2>Nota pemesanan kamu sudah siap.</h2>
-          <p>Pesanan sudah tersimpan di website. Kirim nota melalui WhatsApp untuk menyepakati pembayaran transfer dan ongkos kirim bersama admin.</p>
-          <div className="checkout-notice">Status: menunggu konfirmasi admin. Pembayaran dinyatakan lunas setelah admin memeriksa konfirmasi melalui WhatsApp dan menekan tombol konfirmasi di website.</div>
-          <OnlineOrderReceipt
-            orderNumber={createdOrder.order_number}
-            createdAt={createdOrder.created_at || new Date().toISOString()}
-            customerName={customerName.trim()}
-            customerPhone={customerPhone.trim()}
-            customerAddress={customerAddress.trim()}
-            paymentMethod="bank_transfer"
-            subtotal={createdOrder.subtotal}
-            shippingCost={0}
-            totalAmount={createdOrder.subtotal}
-            shippingConfirmed={false}
-            paymentStatus="unpaid"
-            fulfillmentStatus="awaiting_payment"
-            rejectionReason={null}
-            notes={notes.trim() || null}
-            items={submittedItems}
-          />
-          {checkoutWhatsAppUrl ? (
-            <a className="button button-primary checkout-whatsapp-button" href={checkoutWhatsAppUrl} target="_blank" rel="noreferrer">Konfirmasi via WhatsApp Admin</a>
+        <section className="information-panel order-panel checkout-created order-flow-panel" role="status">
+          {!showCreatedReceipt ? (
+            <OrderStatusExperience
+              status="created"
+              description="Pesanan berhasil dibuat. Silakan konfirmasi pesanan kepada admin melalui WhatsApp. Nota pemesanan bisa dibuka melalui tombol di bawah."
+              orderNumber={createdOrder.order_number}
+            >
+              {checkoutWhatsAppUrl ? (
+                <a className="button button-primary" href={checkoutWhatsAppUrl} target="_blank" rel="noreferrer">Konfirmasi via WhatsApp Admin</a>
+              ) : null}
+              <button className="button button-secondary" type="button" onClick={() => setShowCreatedReceipt(true)}>Lihat Nota</button>
+              <Link className="button button-secondary order-status-back-button" to="/katalog">Kembali</Link>
+            </OrderStatusExperience>
           ) : (
-            <p className="checkout-page-error">Nomor WhatsApp admin belum tersedia. Simpan nomor pesanan dan hubungi toko melalui kontak resmi.</p>
+            <>
+              <div className="order-status-receipt-toolbar">
+                <button className="button button-secondary order-status-back-button" type="button" onClick={() => setShowCreatedReceipt(false)}>Kembali ke status pesanan</button>
+              </div>
+              <OnlineOrderReceipt
+                orderNumber={createdOrder.order_number}
+                createdAt={createdOrder.created_at || new Date().toISOString()}
+                customerName={customerName.trim()}
+                customerPhone={customerPhone.trim()}
+                customerAddress={customerAddress.trim()}
+                paymentMethod="bank_transfer"
+                subtotal={createdOrder.subtotal}
+                shippingCost={0}
+                totalAmount={createdOrder.subtotal}
+                shippingConfirmed={false}
+                paymentStatus="unpaid"
+                fulfillmentStatus="awaiting_payment"
+                rejectionReason={null}
+                notes={notes.trim() || null}
+                items={submittedItems}
+              />
+              {checkoutWhatsAppUrl ? (
+                <a className="button button-primary checkout-whatsapp-button" href={checkoutWhatsAppUrl} target="_blank" rel="noreferrer">Konfirmasi via WhatsApp Admin</a>
+              ) : (
+                <p className="checkout-page-error">Nomor WhatsApp admin belum tersedia. Simpan nomor pesanan dan hubungi toko melalui kontak resmi.</p>
+              )}
+              <div className="checkout-tracking-actions">
+                <Link className="button button-secondary order-status-back-button" to={`/pesanan/lacak?nomor=${encodeURIComponent(createdOrder.order_number)}&token=${encodeURIComponent(createdOrder.customer_access_token)}`}>Lihat status pesanan</Link>
+                <Link className="button button-secondary order-status-back-button" to="/pesanan-saya">Pesanan Saya</Link>
+                <Link className="button button-primary" to="/katalog">Beli Lagi</Link>
+              </div>
+              <p className="checkout-expiry">Simpan tautan rahasia pelacakan pesanan. Nota bisa dicetak atau disimpan sebagai PDF untuk dikirim ke admin melalui WhatsApp.</p>
+            </>
           )}
-          <div className="checkout-tracking-actions">
-            <Link className="button button-secondary" to={`/pesanan/lacak?nomor=${encodeURIComponent(createdOrder.order_number)}&token=${encodeURIComponent(createdOrder.customer_access_token)}`}>Lihat status pesanan</Link>
-            <Link className="button button-secondary" to="/pesanan-saya">Pesanan Saya</Link>
-            <Link className="button button-secondary" to="/katalog">Kembali ke katalog</Link>
-          </div>
-          <p className="checkout-expiry">Simpan tautan rahasia pelacakan pesanan. Nota bisa dicetak atau disimpan sebagai PDF untuk dikirim ke admin melalui WhatsApp.</p>
         </section>
       ) : lines.length === 0 ? (
         <section className="information-panel order-panel cart-empty-state">
@@ -1740,7 +1763,7 @@ function paymentStatusLabel(status: string) {
   const labels: Record<string, string> = {
     unpaid: 'Menunggu konfirmasi admin',
     proof_submitted: 'Menunggu konfirmasi admin',
-    paid: 'Lunas · dikonfirmasi admin',
+    paid: 'Pesanan lunas · dikonfirmasi admin',
     rejected: 'Ditolak',
     refunded: 'Dana dikembalikan',
   }
@@ -1765,6 +1788,7 @@ function OrderTrackingPage() {
   const orderNumber = searchParams.get('nomor') ?? ''
   const accessToken = searchParams.get('token') ?? ''
   const [order, setOrder] = useState<OnlineOrderStatus | null>(null)
+  const [showReceipt, setShowReceipt] = useState(false)
   const [businessProfile, setBusinessProfile] = useState(DEFAULT_PUBLIC_BUSINESS_PROFILE)
   const [loading, setLoading] = useState(true)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -1827,18 +1851,18 @@ function OrderTrackingPage() {
         if (!active) return
         if (result.error) {
           setReviewStatus(null)
-          setReviewError('Fitur rating belum dapat dimuat. Silakan coba muat ulang halaman atau hubungi admin.')
+          setReviewError('Formulir masukan belum dapat dimuat. Silakan coba muat ulang halaman atau hubungi admin.')
           return
         }
         setReviewStatus(result.data)
-        setReviewRating(result.data?.rating ?? 5)
+        setReviewRating(result.data?.rating ?? (order.rejection_reason ? 0 : 5))
         setReviewText(result.data?.review_text ?? '')
       })
       .catch((err: unknown) => {
         if (!active) return
         console.error('Gagal memuat status ulasan pelanggan:', err)
         setReviewStatus(null)
-        setReviewError('Fitur rating belum dapat dimuat. Silakan coba muat ulang halaman.')
+        setReviewError('Formulir masukan belum dapat dimuat. Silakan coba muat ulang halaman.')
       })
       .finally(() => { if (active) setReviewLoading(false) })
 
@@ -1863,10 +1887,10 @@ function OrderTrackingPage() {
       setReviewStatus(result.data)
       setReviewRating(result.data.rating ?? reviewRating)
       setReviewText(result.data.review_text ?? '')
-      setReviewMessage('Terima kasih! Rating dan ulasan Anda berhasil dikirim ke Ononan Batik.')
+      setReviewMessage(order?.fulfillment_status === 'cancelled' && Boolean(order.rejection_reason) ? 'Terima kasih! Laporan Anda berhasil dikirim ke admin Ononan Batik.' : 'Terima kasih! Rating dan ulasan Anda berhasil dikirim ke Ononan Batik.')
     } catch (err) {
       console.error('Pengiriman rating gagal:', err)
-      setReviewError(err instanceof Error ? err.message : 'Ulasan belum berhasil dikirim. Silakan coba lagi.')
+      setReviewError(err instanceof Error ? err.message : order.rejection_reason ? 'Laporan belum berhasil dikirim. Silakan coba lagi.' : 'Ulasan belum berhasil dikirim. Silakan coba lagi.')
     } finally {
       setReviewSubmitting(false)
     }
@@ -1923,116 +1947,147 @@ function OrderTrackingPage() {
       <section className="page-intro">
         <p className="eyebrow">STATUS PESANAN</p>
         <h1>Cek pesanan Anda.</h1>
-        <p>Lihat nota dan status pemesanan. Pembayaran serta ongkos kirim dikonfirmasi melalui WhatsApp, lalu dicatat oleh admin di website.</p>
+        <p>Lihat nota dan status pesanan. Admin akan mengonfirmasi pesanan serta ongkos kirim melalui WhatsApp, lalu mencatat statusnya di website.</p>
       </section>
 
       {loading ? (
-        <section className="information-panel order-panel"><p>Memuat status pesanan...</p></section>
+        <section className="information-panel order-panel"><OrderStatusLoading title="Memeriksa status pesanan" description="Sedang mengambil data terbaru dari server. Tampilan akan muncul setelah server merespons." /></section>
       ) : error && !order ? (
-        <section className="information-panel order-panel" role="alert"><h2>Pesanan belum dapat ditampilkan.</h2><p>{error}</p><Link className="button button-primary" to="/katalog">Kembali ke katalog</Link></section>
+        <section className="information-panel order-panel" role="alert"><h2>Pesanan belum dapat ditampilkan.</h2><p>{error}</p><div className="checkout-tracking-actions"><button className="button button-primary" type="button" onClick={() => setRefreshKey((key) => key + 1)}>Coba lagi</button><Link className="button button-secondary" to="/katalog">Kembali ke katalog</Link></div></section>
       ) : order ? (
-        <section className="information-panel order-panel checkout-created">
-          <div className="checkout-tracking-heading"><span className="panel-kicker">NOMOR PESANAN</span><strong className="checkout-order-number">{order.order_number}</strong></div>
-          <div className={`checkout-notice ${isConfirmed ? 'success' : isRejected || isCancelled ? 'order-status-error' : ''}`}>
-            <strong>{isRejected ? '✕ Pesanan ditolak' : isCancelled ? 'Pesanan dibatalkan' : isConfirmed ? '✓ Pemesanan berhasil · Barang sedang diantar' : 'Pemesanan berhasil dicatat · Menunggu konfirmasi admin'}</strong>
-            <p>{isRejected ? 'Admin menolak pesanan ini. Lihat alasan penolakan pada nota.' : isCancelled ? 'Pesanan ini tidak lagi diproses.' : isConfirmed ? 'Pembayaran telah dikonfirmasi oleh admin melalui WhatsApp. Barang sedang diantar.' : 'Pesanan sudah berhasil dicatat. Lanjutkan konfirmasi melalui WhatsApp dan tunggu admin menetapkan ongkir serta total akhir.'}</p>
-          </div>
-          {message && <div className="checkout-notice success" role="status">{message}</div>}
-          {error && <div className="checkout-page-error" role="alert">{error}</div>}
-
-          <OnlineOrderReceipt
-            orderNumber={order.order_number}
-            createdAt={order.created_at}
-            customerName={order.customer_name}
-            customerPhone={order.customer_phone}
-            customerAddress={order.customer_address}
-            paymentMethod={order.payment_method}
-            subtotal={order.subtotal}
-            shippingCost={order.shipping_cost}
-            totalAmount={order.total_amount}
-            shippingConfirmed={Boolean(order.shipping_confirmed_at)}
-            paymentStatus={order.payment_status}
-            fulfillmentStatus={order.fulfillment_status}
-            rejectionReason={order.rejection_reason}
-            notes={order.notes}
-            items={receiptItems}
-          />
-
-          {reviewLoading && (isConfirmed || isRejected) && (
-            <section className="customer-review-panel"><p>Memeriksa ketersediaan rating...</p></section>
-          )}
-          {reviewError && (isConfirmed || isRejected) && (
-            <div className="checkout-page-error" role="alert">{reviewError}</div>
-          )}
-          {reviewMessage && <div className="checkout-notice success" role="status">{reviewMessage}</div>}
-          {reviewStatus?.submitted && (
-            <section className="customer-review-panel customer-review-submitted" aria-label="Ulasan Anda">
-              <p className="panel-kicker">ULASAN ANDA</p>
-              <h2>Terima kasih atas penilaian Anda.</h2>
-              <div className="customer-review-stars customer-review-stars-static" aria-label={`Rating ${reviewStatus.rating ?? 0} dari 5 bintang`}>
-                {Array.from({ length: 5 }, (_, index) => <span key={index} className={index < (reviewStatus.rating ?? 0) ? 'active' : ''}>★</span>)}
-                <strong>{reviewStatus.rating}/5</strong>
-              </div>
-              {reviewStatus.review_text ? <p className="customer-review-submitted-text">“{reviewStatus.review_text}”</p> : <p className="customer-review-submitted-text">Anda memberi rating tanpa komentar tertulis.</p>}
-              {reviewStatus.created_at && <p className="customer-review-date">Dikirim {new Date(reviewStatus.created_at).toLocaleString('id-ID')}</p>}
-            </section>
-          )}
-          {reviewStatus?.eligible && !reviewStatus.submitted && (
-            <section className="customer-review-panel" aria-label="Beri rating dan ulasan">
-              <p className="panel-kicker">BAGIKAN PENGALAMAN</p>
-              <h2>Bagaimana pengalaman Anda?</h2>
-              <p className="customer-review-description">Rating dan ulasan ini opsional. Masukan Anda membantu Ononan Batik meningkatkan layanan.</p>
-              <form onSubmit={(event) => void handleSubmitCustomerReview(event)}>
-                <label className="customer-review-label">Rating Anda</label>
-                <div className="customer-review-stars" role="radiogroup" aria-label="Pilih rating dari 1 sampai 5 bintang">
-                  {Array.from({ length: 5 }, (_, index) => {
-                    const value = index + 1
-                    return (
-                      <button
-                        key={value}
-                        type="button"
-                        role="radio"
-                        aria-checked={reviewRating === value}
-                        aria-label={`${value} bintang`}
-                        className={value <= reviewRating ? 'active' : ''}
-                        onClick={() => setReviewRating(value)}
-                        disabled={reviewSubmitting}
-                      >★</button>
-                    )
-                  })}
-                  <span>{reviewRating} dari 5</span>
-                </div>
-                <label className="customer-review-label" htmlFor="customer-order-review-text">Ulasan (opsional)</label>
-                <textarea
-                  id="customer-order-review-text"
-                  value={reviewText}
-                  onChange={(event) => setReviewText(event.target.value)}
-                  maxLength={1200}
-                  rows={4}
-                  placeholder="Ceritakan pengalaman Anda berbelanja di Ononan Batik..."
-                  disabled={reviewSubmitting}
-                />
-                <div className="customer-review-form-footer">
-                  <span>{reviewText.length}/1200 karakter</span>
-                  <button className="button button-primary" type="submit" disabled={reviewSubmitting}>
-                    {reviewSubmitting ? 'Mengirim ulasan...' : 'Kirim rating & ulasan'}
+        <section className="information-panel order-panel checkout-created order-flow-panel">
+          {!showReceipt ? (
+            <>
+              <OrderStatusExperience
+                status={isRejected ? 'rejected' : isCancelled ? 'cancelled' : isConfirmed ? 'paid' : 'pending'}
+                orderNumber={order.order_number}
+                description={isRejected
+                  ? 'Mohon maaf atas ketidaknyamanannya. Pesanan belum dapat kami proses. Lihat alasan penolakan dan kirim laporan kepada admin bila diperlukan.'
+                  : isCancelled
+                    ? 'Pesanan berhasil dibatalkan dan tidak lagi diproses. Terima kasih telah memberi tahu kami.'
+                    : isConfirmed
+                      ? order.fulfillment_status === 'completed'
+                        ? 'Terima kasih telah berbelanja di Ononan Batik. Pesanan kamu sudah lunas dan selesai.'
+                        : order.fulfillment_status === 'shipped'
+                          ? 'Terima kasih telah berbelanja di Ononan Batik. Pesanan sudah lunas dan barang sedang diantar.'
+                          : 'Terima kasih telah berbelanja di Ononan Batik. Pesanan kamu sudah dikonfirmasi admin dan berstatus lunas.'
+                      : 'Pesanan berhasil dicatat dan sedang menunggu konfirmasi admin. Silakan konfirmasi melalui WhatsApp dan tunggu admin menetapkan ongkos kirim serta total akhir.'}
+              >
+                {isConfirmed || isRejected || isCancelled ? (
+                  <Link className="button button-primary" to="/katalog">Beli Lagi</Link>
+                ) : whatsappUrl ? (
+                  <a className="button button-primary" href={whatsappUrl} target="_blank" rel="noreferrer">Konfirmasi via WhatsApp</a>
+                ) : null}
+                <button className="button button-secondary order-status-back-button" type="button" onClick={() => setShowReceipt(true)}>Lihat Nota</button>
+                <Link className="button button-secondary order-status-back-button" to="/pesanan-saya">Kembali</Link>
+                {!isConfirmed && !isRejected && !isCancelled && canCancel ? (
+                  <button className="button button-danger order-status-cancel-button" type="button" disabled={cancelling} onClick={() => void handleCancelOrder()}>
+                    {cancelling ? 'Membatalkan...' : 'Batalkan Pesanan'}
                   </button>
-                </div>
-              </form>
-            </section>
-          )}
+                ) : null}
+              </OrderStatusExperience>
 
-          {!isConfirmed && !isRejected && !isCancelled && whatsappUrl && (
-            <a className="button button-primary checkout-whatsapp-button" href={whatsappUrl} target="_blank" rel="noreferrer">Konfirmasi via WhatsApp Admin</a>
+              {cancelling && <OrderStatusLoading compact title="Membatalkan pesanan" description="Sedang memperbarui status dan mengembalikan stok reservasi." />}
+              {message && <div className="checkout-notice success" role="status">{message}</div>}
+              {error && <div className="checkout-page-error" role="alert">{error}</div>}
+              {isRejected && order.rejection_reason && (
+                <div className="order-receipt-rejection"><strong>Alasan penolakan dari admin</strong><p>{order.rejection_reason}</p></div>
+              )}
+
+              {reviewLoading && (isConfirmed || isRejected) && (
+                <section className="customer-review-panel"><OrderStatusLoading compact title="Memeriksa formulir masukan" description="Menghubungkan ke server..." /></section>
+              )}
+              {reviewError && (isConfirmed || isRejected) && (
+                <div className="checkout-page-error" role="alert">{reviewError}</div>
+              )}
+              {reviewMessage && <div className="checkout-notice success" role="status">{reviewMessage}</div>}
+              {reviewStatus?.submitted && (
+                <section className="customer-review-panel customer-review-submitted" aria-label="Ulasan Anda">
+                  <p className="panel-kicker">{isRejected ? 'LAPORAN ANDA' : 'ULASAN ANDA'}</p>
+                  <h2>{isRejected ? 'Terima kasih, laporan Anda sudah diterima.' : 'Terima kasih atas penilaian Anda.'}</h2>
+                  <div className="customer-review-stars customer-review-stars-static" aria-label={`Rating ${reviewStatus.rating ?? 0} dari 5 bintang`}>
+                    {Array.from({ length: 5 }, (_, index) => <span key={index} className={index < (reviewStatus.rating ?? 0) ? 'active' : ''}>★</span>)}
+                    <strong>{reviewStatus.rating}/5</strong>
+                  </div>
+                  {reviewStatus.review_text ? <p className="customer-review-submitted-text">“{reviewStatus.review_text}”</p> : <p className="customer-review-submitted-text">Anda memberi rating tanpa komentar tertulis.</p>}
+                  {reviewStatus.created_at && <p className="customer-review-date">Dikirim {new Date(reviewStatus.created_at).toLocaleString('id-ID')}</p>}
+                </section>
+              )}
+              {reviewStatus?.eligible && !reviewStatus.submitted && (
+                <section className="customer-review-panel" aria-label={isRejected ? 'Kirim laporan kepada admin' : 'Beri rating dan ulasan'}>
+                  <p className="panel-kicker">{isRejected ? 'MASUKAN PELANGGAN' : 'BAGIKAN PENGALAMAN'}</p>
+                  <h2>{isRejected ? 'Kirim laporan (opsional)' : 'Bagaimana pengalaman Anda?'}</h2>
+                  <p className="customer-review-description">{isRejected ? 'Kolom laporan bersifat opsional. Pilih penilaian agar masukan dapat dikirim dan diteruskan ke admin melalui menu Notifikasi & Ulasan Pelanggan.' : 'Rating dan ulasan ini opsional. Masukan Anda membantu Ononan Batik meningkatkan layanan.'}</p>
+                  <form onSubmit={(event) => void handleSubmitCustomerReview(event)}>
+                    {reviewSubmitting && <OrderStatusLoading compact title={isRejected ? 'Mengirim laporan' : 'Mengirim ulasan'} description="Sedang menyimpan masukan ke server. Mohon tunggu responsnya." />}
+                    <label className="customer-review-label">{isRejected ? 'Penilaian (wajib untuk mengirim laporan)' : 'Rating Anda'}</label>
+                    <div className="customer-review-stars" role="radiogroup" aria-label="Pilih rating dari 1 sampai 5 bintang">
+                      {Array.from({ length: 5 }, (_, index) => {
+                        const value = index + 1
+                        return (
+                          <button
+                            key={value}
+                            type="button"
+                            role="radio"
+                            aria-checked={reviewRating === value}
+                            aria-label={`${value} bintang`}
+                            className={value <= reviewRating ? 'active' : ''}
+                            onClick={() => setReviewRating(value)}
+                            disabled={reviewSubmitting}
+                          >★</button>
+                        )
+                      })}
+                      <span>{reviewRating} dari 5</span>
+                    </div>
+                    <label className="customer-review-label" htmlFor="customer-order-review-text">{isRejected ? 'Laporan / masukan (opsional)' : 'Ulasan (opsional)'}</label>
+                    <textarea
+                      id="customer-order-review-text"
+                      value={reviewText}
+                      onChange={(event) => setReviewText(event.target.value)}
+                      maxLength={1200}
+                      rows={4}
+                      placeholder={isRejected ? 'Ceritakan kendala atau alasan yang ingin disampaikan kepada admin...' : 'Ceritakan pengalaman Anda berbelanja di Ononan Batik...'}
+                      disabled={reviewSubmitting}
+                    />
+                    <div className="customer-review-form-footer">
+                      <span>{reviewText.length}/1200 karakter</span>
+                      <button className="button button-primary" type="submit" disabled={reviewSubmitting}>
+                        {reviewSubmitting ? (isRejected ? 'Mengirim laporan...' : 'Mengirim ulasan...') : (isRejected ? 'Kirim laporan ke admin' : 'Kirim rating & ulasan')}
+                      </button>
+                    </div>
+                  </form>
+                </section>
+              )}
+              <div className="checkout-tracking-actions order-status-refresh-actions">
+                <button className="button button-secondary order-status-back-button" type="button" onClick={() => setRefreshKey((key) => key + 1)} disabled={loading}>Muat ulang status</button>
+              </div>
+              <p className="checkout-expiry">Status ini selalu diambil dari server saat halaman dibuka atau dimuat ulang. Tautan pelacakan bersifat rahasia karena memberi akses ke data pesanan.</p>
+            </>
+          ) : (
+            <>
+              <div className="order-status-receipt-toolbar">
+                <button className="button button-secondary order-status-back-button" type="button" onClick={() => setShowReceipt(false)}>Kembali ke status pesanan</button>
+                <Link className="button button-primary" to="/katalog">Beli Lagi</Link>
+              </div>
+              <OnlineOrderReceipt
+                orderNumber={order.order_number}
+                createdAt={order.created_at}
+                customerName={order.customer_name}
+                customerPhone={order.customer_phone}
+                customerAddress={order.customer_address}
+                paymentMethod={order.payment_method}
+                subtotal={order.subtotal}
+                shippingCost={order.shipping_cost}
+                totalAmount={order.total_amount}
+                shippingConfirmed={Boolean(order.shipping_confirmed_at)}
+                paymentStatus={order.payment_status}
+                fulfillmentStatus={order.fulfillment_status}
+                rejectionReason={order.rejection_reason}
+                notes={order.notes}
+                items={receiptItems}
+              />
+            </>
           )}
-          {canCancel && <button className="button button-secondary checkout-cancel-order" type="button" disabled={cancelling} onClick={() => void handleCancelOrder()}>{cancelling ? 'Membatalkan...' : 'Batalkan Pesanan'}</button>}
-          {order.rejection_reason && <div className="order-receipt-rejection"><strong>Alasan penolakan dari admin</strong><p>{order.rejection_reason}</p></div>}
-          <div className="checkout-tracking-actions">
-            <button className="button button-secondary" type="button" onClick={() => setRefreshKey((key) => key + 1)} disabled={loading}>Muat ulang status</button>
-            <Link className="button button-primary" to="/pesanan-saya">Pesanan Saya</Link>
-            <Link className="button button-secondary" to="/katalog">Kembali ke katalog</Link>
-          </div>
-          <p className="checkout-expiry">Tautan ini bersifat rahasia karena memberi akses ke data pesanan. Jangan bagikan ke grup umum; gunakan untuk mengunduh nota atau membatalkan pesanan yang masih menunggu konfirmasi.</p>
         </section>
       ) : null}
     </PageLayout>
@@ -2142,8 +2197,10 @@ function CustomerOrderHistoryPage() {
                       <div className="checkout-status-row"><span>Subtotal produk</span><strong>{formatRupiah(Number(order.subtotal))}</strong></div>
                       <div className="checkout-status-row"><span>Ongkos kirim</span><strong>{order.shipping_confirmed_at ? formatRupiah(Number(order.shipping_cost)) : 'Belum dikonfirmasi'}</strong></div>
                     </>
+                  ) : loading && !status ? (
+                    <OrderStatusLoading compact title="Memuat status pesanan" description="Mengambil status terbaru dari server." />
                   ) : (
-                    <p className="customer-history-muted">{status?.error || (loading ? 'Sedang mengambil status terbaru...' : 'Buka detail pesanan untuk mencoba kembali.')}</p>
+                    <p className="customer-history-muted">{status?.error || 'Buka detail pesanan untuk mencoba kembali.'}</p>
                   )}
 
                   <div className="customer-history-actions">
