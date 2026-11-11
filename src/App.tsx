@@ -8,7 +8,7 @@ import AdminDashboardPage from './pages/admin/AdminDashboardPage'
 import AdminOnlineOrdersPage from './pages/admin/AdminOnlineOrdersPage'
 import AdminReportsPage from './pages/admin/AdminReportsPage'
 import AdminSettingsPage from './pages/admin/AdminSettingsPage'
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   BrowserRouter,
   Link,
@@ -17,6 +17,7 @@ import {
   Routes,
   useSearchParams,
   useNavigate,
+  useLocation,
 } from 'react-router-dom'
 import './App.css'
 import './Checkout.css'
@@ -24,7 +25,9 @@ import './OrderEmptyBackground.css'
 import './CustomerReviews.css'
 import './BestSeller.css'
 import SearchIcon from './components/SearchIcon'
-import OrderStatusExperience, { OrderStatusLoading } from './components/OrderStatusExperience'
+import { OrderStatusLoading } from './components/OrderStatusExperience'
+import OrderStatusInline from './components/OrderStatusInline'
+import OrderStatusNotification, { type OrderStatusToastItem } from './components/OrderStatusNotification'
 import './SearchStyles.css'
 import { createOnlineOrder, type CreatedOnlineOrder, type OnlinePaymentMethod } from './lib/checkout'
 import { cancelOnlineOrder, fetchOnlineOrderStatus, fetchCustomerOrderReview, submitCustomerOrderReview, type CustomerOrderReviewStatus, type OnlineOrderStatus } from './lib/orderTracking'
@@ -46,6 +49,51 @@ type SavedCustomerOrder = {
 }
 
 const CUSTOMER_ORDERS_STORAGE_KEY = 'ononan-batik-saved-orders-v1'
+
+
+type CustomerOrderStatusSnapshot = 'pending' | 'paid' | 'rejected' | 'cancelled'
+const CUSTOMER_ORDER_STATUS_SNAPSHOT_KEY = 'ononan-batik-order-status-snapshots-v1'
+
+function readCustomerOrderStatusSnapshots(): Record<string, CustomerOrderStatusSnapshot> {
+  try {
+    const raw = window.localStorage.getItem(CUSTOMER_ORDER_STATUS_SNAPSHOT_KEY)
+    if (!raw) return {}
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    const valid: Record<string, CustomerOrderStatusSnapshot> = {}
+    for (const [orderNumber, value] of Object.entries(parsed)) {
+      if (value === 'pending' || value === 'paid' || value === 'rejected' || value === 'cancelled') {
+        valid[orderNumber] = value
+      }
+    }
+    return valid
+  } catch {
+    return {}
+  }
+}
+
+function writeCustomerOrderStatusSnapshots(snapshots: Record<string, CustomerOrderStatusSnapshot>) {
+  try {
+    window.localStorage.setItem(CUSTOMER_ORDER_STATUS_SNAPSHOT_KEY, JSON.stringify(snapshots))
+  } catch {
+    // Notifikasi tetap tidak mengganggu halaman jika penyimpanan browser tidak tersedia.
+  }
+}
+
+function seedCustomerOrderStatusSnapshot(orderNumber: string) {
+  const snapshots = readCustomerOrderStatusSnapshots()
+  if (!snapshots[orderNumber]) {
+    snapshots[orderNumber] = 'pending'
+    writeCustomerOrderStatusSnapshots(snapshots)
+  }
+}
+
+function getCustomerOrderStatusSnapshot(order: OnlineOrderStatus): CustomerOrderStatusSnapshot {
+  if (order.fulfillment_status === 'cancelled' && order.rejection_reason) return 'rejected'
+  if (order.fulfillment_status === 'cancelled') return 'cancelled'
+  if (order.payment_status === 'paid') return 'paid'
+  return 'pending'
+}
 
 function readSavedCustomerOrders(): SavedCustomerOrder[] {
   try {
@@ -77,6 +125,7 @@ function rememberCustomerOrder(orderNumber: string, accessToken: string, created
       ...existing,
     ].slice(0, 30)
     window.localStorage.setItem(CUSTOMER_ORDERS_STORAGE_KEY, JSON.stringify(next))
+    window.dispatchEvent(new Event('ononan:customer-orders-updated'))
   } catch (error) {
     // Local history is a convenience only; checkout must still succeed if browser storage is unavailable.
     console.warn('Riwayat lokal tidak dapat disimpan di browser ini.', error)
@@ -166,25 +215,113 @@ function SocialIcon({ type }: { type: SocialType }) {
   )
 }
 
-function Brand() {
+function Brand({ expanded, onClick }: { expanded: boolean; onClick: () => void }) {
   return (
-    <Link
-      className="brand"
-      to="/"
-      aria-label="Ononan Batik - Beranda"
+    <button
+      className={`brand${expanded ? ' brand-expanded' : ''}`}
+      type="button"
+      aria-label={expanded ? 'Tutup navigasi Ononan Batik' : 'Buka navigasi Ononan Batik'}
+      aria-expanded={expanded}
+      aria-controls="customer-desktop-navigation"
+      onClick={onClick}
     >
-      <img
-        className="brand-logo-image"
-        src="/images/ononan-batik-logo.png"
-        alt="Logo Ononan Batik"
-      />
-    </Link>
+      <span className="brand-mark-window" aria-hidden="true">
+        <img className="brand-logo-image brand-logo-mark" src="/images/ononan-batik-mark.png" alt="" />
+      </span>
+      <img className="brand-full-logo" src="/images/ononan-batik-logo.png" alt="Ononan Batik" />
+    </button>
+  )
+}
+
+function CustomerNavIcon({ name }: { name: 'home' | 'catalog' | 'cart' | 'orders' | 'more' | 'explore' | 'profile' | 'best' }) {
+  const shared = {
+    width: 21,
+    height: 21,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.8,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true as const,
+  }
+
+  switch (name) {
+    case 'home':
+      return <svg {...shared}><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></svg>
+    case 'catalog':
+      return <svg {...shared}><path d="M4 5.5 12 2l8 3.5v13L12 22l-8-3.5z"/><path d="m4.5 5.8 7.5 3.4 7.5-3.4M12 9.2V22"/></svg>
+    case 'cart':
+      return <svg {...shared}><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M2.5 3h2l2.3 12.2a2 2 0 0 0 2 1.6h9.1a2 2 0 0 0 1.9-1.5L21 8H6"/></svg>
+    case 'orders':
+      return <svg {...shared}><path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>
+    case 'explore':
+      return <svg {...shared}><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.4 5.2-5.2 2.4 2.4-5.2z"/></svg>
+    case 'profile':
+      return <svg {...shared}><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c.8-3.4 3.4-5.2 7.5-5.2s6.7 1.8 7.5 5.2"/></svg>
+    case 'best':
+      return <svg {...shared}><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>
+    default:
+      return <svg {...shared}><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>
+  }
+}
+
+function CustomerMobileTabBar({ cartCount }: { cartCount: number }) {
+  const [moreOpen, setMoreOpen] = useState(false)
+  const location = useLocation()
+  const moreIsActive = ['/jelajahi', '/profil', '/best-seller'].includes(location.pathname)
+
+  const closeMore = () => setMoreOpen(false)
+
+  return (
+    <nav className="customer-bottom-nav" aria-label="Navigasi utama pelanggan">
+      <NavLink to="/" end className={({ isActive }) => `customer-bottom-tab${isActive ? ' active' : ''}`} onClick={closeMore}>
+        <CustomerNavIcon name="home" />
+        <span>Beranda</span>
+      </NavLink>
+      <NavLink to="/katalog" className={({ isActive }) => `customer-bottom-tab${isActive ? ' active' : ''}`} onClick={closeMore}>
+        <CustomerNavIcon name="catalog" />
+        <span>Katalog</span>
+      </NavLink>
+      <NavLink to="/keranjang" className={({ isActive }) => `customer-bottom-tab${isActive ? ' active' : ''}`} onClick={closeMore}>
+        <span className="customer-bottom-icon-wrap">
+          <CustomerNavIcon name="cart" />
+          {cartCount > 0 && <span className="customer-bottom-count">{cartCount > 99 ? '99+' : cartCount}</span>}
+        </span>
+        <span>Keranjang</span>
+      </NavLink>
+      <NavLink to="/pesanan-saya" className={({ isActive }) => `customer-bottom-tab${isActive ? ' active' : ''}`} onClick={closeMore}>
+        <CustomerNavIcon name="orders" />
+        <span>Pesanan</span>
+      </NavLink>
+      <div className="customer-bottom-more-wrap">
+        <button
+          className={`customer-bottom-tab customer-bottom-more-button${moreOpen || moreIsActive ? ' active' : ''}`}
+          type="button"
+          aria-expanded={moreOpen}
+          aria-haspopup="menu"
+          onClick={() => setMoreOpen((current) => !current)}
+        >
+          <CustomerNavIcon name="more" />
+          <span>Lainnya</span>
+        </button>
+        {moreOpen && (
+          <div className="customer-bottom-more-menu" role="menu">
+            <NavLink to="/jelajahi" role="menuitem" onClick={closeMore}><CustomerNavIcon name="explore" />Jelajahi</NavLink>
+            <NavLink to="/profil" role="menuitem" onClick={closeMore}><CustomerNavIcon name="profile" />Profil</NavLink>
+            <NavLink to="/best-seller" role="menuitem" onClick={closeMore}><CustomerNavIcon name="best" />Best Seller</NavLink>
+          </div>
+        )}
+      </div>
+    </nav>
   )
 }
 
 function SiteHeader() {
-  const [menuOpen, setMenuOpen] = useState(false)
   const [cartCount, setCartCount] = useState(() => countCustomerCartItems())
+  const [navExpanded, setNavExpanded] = useState(false)
+  const headerRef = useRef<HTMLElement | null>(null)
+  const navigate = useNavigate()
 
   useEffect(() => {
     const syncCartCount = () => setCartCount(countCustomerCartItems())
@@ -192,48 +329,56 @@ function SiteHeader() {
     return () => window.removeEventListener(CUSTOMER_CART_UPDATED_EVENT, syncCartCount)
   }, [])
 
-  const closeMenu = () => setMenuOpen(false)
+  useEffect(() => {
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      const target = event.target
+      if (target instanceof Node && !headerRef.current?.contains(target)) {
+        setNavExpanded(false)
+      }
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setNavExpanded(false)
+    }
+
+    document.addEventListener('pointerdown', closeOnOutsideClick)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [])
+
+  const handleBrandClick = () => {
+    if (window.matchMedia('(max-width: 760px)').matches) {
+      setNavExpanded(false)
+      navigate('/')
+      return
+    }
+    setNavExpanded((current) => !current)
+  }
+
+  const closeDesktopNav = () => setNavExpanded(false)
 
   return (
-    <header className="site-header">
-      <div className="header-inner">
-        <Brand />
+    <header ref={headerRef} className="site-header">
+      <div className={`header-inner ${navExpanded ? 'nav-expanded' : 'nav-collapsed'}`}>
+        <Brand expanded={navExpanded} onClick={handleBrandClick} />
 
-        <button
-          className="menu-toggle"
-          type="button"
-          aria-label="Buka atau tutup menu"
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen(!menuOpen)}
+        <nav
+          id="customer-desktop-navigation"
+          className={`site-nav${navExpanded ? ' site-nav-open' : ''}`}
+          aria-label="Navigasi utama pelanggan"
+          aria-hidden={!navExpanded}
         >
-          {menuOpen ? '×' : '☰'}
-        </button>
-
-        <nav className={`site-nav ${menuOpen ? 'site-nav-open' : ''}`}>
-          <NavLink to="/jelajahi" onClick={closeMenu}>
-            Jelajahi
-          </NavLink>
-          <NavLink to="/profil" onClick={closeMenu}>
-            Profil
-          </NavLink>
-          <NavLink to="/katalog" onClick={closeMenu}>
-            Katalog
-          </NavLink>
-          <NavLink to="/best-seller" onClick={closeMenu}>
-            Best Seller
-          </NavLink>
-          <NavLink to="/keranjang" onClick={closeMenu}>
-            Keranjang{cartCount > 0 ? ` (${cartCount})` : ''}
-          </NavLink>
-          <NavLink to="/pesanan-saya" onClick={closeMenu}>
-            Pesanan Saya
-          </NavLink>
+          <NavLink to="/jelajahi" tabIndex={navExpanded ? 0 : -1} onClick={closeDesktopNav}>Jelajahi</NavLink>
+          <NavLink to="/profil" tabIndex={navExpanded ? 0 : -1} onClick={closeDesktopNav}>Profil</NavLink>
+          <NavLink to="/katalog" tabIndex={navExpanded ? 0 : -1} onClick={closeDesktopNav}>Katalog</NavLink>
+          <NavLink to="/best-seller" tabIndex={navExpanded ? 0 : -1} onClick={closeDesktopNav}>Best Seller</NavLink>
+          <NavLink to="/keranjang" tabIndex={navExpanded ? 0 : -1} onClick={closeDesktopNav}>Keranjang{cartCount > 0 ? ` (${cartCount})` : ''}</NavLink>
+          <NavLink to="/pesanan-saya" tabIndex={navExpanded ? 0 : -1} onClick={closeDesktopNav}>Pesanan Saya</NavLink>
         </nav>
-
-        <Link className="header-order" to="/pesan">
-          Pesan Sekarang <span aria-hidden="true">↗</span>
-        </Link>
       </div>
+      <CustomerMobileTabBar cartCount={cartCount} />
     </header>
   )
 }
@@ -1463,7 +1608,6 @@ function CartPage() {
   const [notes, setNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [createdOrder, setCreatedOrder] = useState<CreatedOnlineOrder | null>(null)
-  const [showCreatedReceipt, setShowCreatedReceipt] = useState(false)
   const [submittedItems, setSubmittedItems] = useState<OrderReceiptItem[]>([])
 
   useEffect(() => {
@@ -1605,6 +1749,7 @@ function CartPage() {
       }
 
       rememberCustomerOrder(result.data.order_number, result.data.customer_access_token, result.data.created_at)
+      seedCustomerOrderStatusSnapshot(result.data.order_number)
       setSubmittedItems(displayLines.map((line) => ({
         productName: line.product?.name || 'Produk',
         variantName: line.variant?.variant_name || 'Varian',
@@ -1641,53 +1786,45 @@ function CartPage() {
 
       {createdOrder ? (
         <section className="information-panel order-panel checkout-created order-flow-panel" role="status">
-          {!showCreatedReceipt ? (
-            <OrderStatusExperience
-              status="created"
-              description="Pesanan berhasil dibuat. Silakan konfirmasi pesanan kepada admin melalui WhatsApp. Nota pemesanan bisa dibuka melalui tombol di bawah."
+          <OrderStatusInline
+            status="created"
+            description="Pesanan berhasil dibuat. Silakan konfirmasi pesanan kepada admin melalui WhatsApp. Nota pemesanan tersedia langsung di bawah ini."
+            orderNumber={createdOrder.order_number}
+          >
+            {checkoutWhatsAppUrl ? (
+              <a className="button button-primary" href={checkoutWhatsAppUrl} target="_blank" rel="noreferrer">Konfirmasi via WhatsApp</a>
+            ) : null}
+            <a className="button button-secondary" href="#nota-pesanan">Lihat Nota</a>
+            <Link className="button button-primary" to="/katalog">Beli Lagi</Link>
+          </OrderStatusInline>
+          <div id="nota-pesanan" className="order-receipt-section">
+            <OnlineOrderReceipt
               orderNumber={createdOrder.order_number}
-            >
-              {checkoutWhatsAppUrl ? (
-                <a className="button button-primary" href={checkoutWhatsAppUrl} target="_blank" rel="noreferrer">Konfirmasi via WhatsApp Admin</a>
-              ) : null}
-              <button className="button button-secondary" type="button" onClick={() => setShowCreatedReceipt(true)}>Lihat Nota</button>
-              <Link className="button button-secondary order-status-back-button" to="/katalog">Kembali</Link>
-            </OrderStatusExperience>
+              createdAt={createdOrder.created_at || new Date().toISOString()}
+              customerName={customerName.trim()}
+              customerPhone={customerPhone.trim()}
+              customerAddress={customerAddress.trim()}
+              paymentMethod="bank_transfer"
+              subtotal={createdOrder.subtotal}
+              shippingCost={0}
+              totalAmount={createdOrder.subtotal}
+              shippingConfirmed={false}
+              paymentStatus="unpaid"
+              fulfillmentStatus="awaiting_payment"
+              rejectionReason={null}
+              notes={notes.trim() || null}
+              items={submittedItems}
+            />
+          </div>
+          {checkoutWhatsAppUrl ? (
+            <p className="checkout-expiry">Kirim konfirmasi kepada admin melalui WhatsApp. Simpan tautan pelacakan pesanan dan nota ini untuk melihat pembaruan berikutnya.</p>
           ) : (
-            <>
-              <div className="order-status-receipt-toolbar">
-                <button className="button button-secondary order-status-back-button" type="button" onClick={() => setShowCreatedReceipt(false)}>Kembali ke status pesanan</button>
-              </div>
-              <OnlineOrderReceipt
-                orderNumber={createdOrder.order_number}
-                createdAt={createdOrder.created_at || new Date().toISOString()}
-                customerName={customerName.trim()}
-                customerPhone={customerPhone.trim()}
-                customerAddress={customerAddress.trim()}
-                paymentMethod="bank_transfer"
-                subtotal={createdOrder.subtotal}
-                shippingCost={0}
-                totalAmount={createdOrder.subtotal}
-                shippingConfirmed={false}
-                paymentStatus="unpaid"
-                fulfillmentStatus="awaiting_payment"
-                rejectionReason={null}
-                notes={notes.trim() || null}
-                items={submittedItems}
-              />
-              {checkoutWhatsAppUrl ? (
-                <a className="button button-primary checkout-whatsapp-button" href={checkoutWhatsAppUrl} target="_blank" rel="noreferrer">Konfirmasi via WhatsApp Admin</a>
-              ) : (
-                <p className="checkout-page-error">Nomor WhatsApp admin belum tersedia. Simpan nomor pesanan dan hubungi toko melalui kontak resmi.</p>
-              )}
-              <div className="checkout-tracking-actions">
-                <Link className="button button-secondary order-status-back-button" to={`/pesanan/lacak?nomor=${encodeURIComponent(createdOrder.order_number)}&token=${encodeURIComponent(createdOrder.customer_access_token)}`}>Lihat status pesanan</Link>
-                <Link className="button button-secondary order-status-back-button" to="/pesanan-saya">Pesanan Saya</Link>
-                <Link className="button button-primary" to="/katalog">Beli Lagi</Link>
-              </div>
-              <p className="checkout-expiry">Simpan tautan rahasia pelacakan pesanan. Nota bisa dicetak atau disimpan sebagai PDF untuk dikirim ke admin melalui WhatsApp.</p>
-            </>
+            <p className="checkout-page-error">Nomor WhatsApp admin belum tersedia. Simpan nomor pesanan dan hubungi toko melalui kontak resmi.</p>
           )}
+          <div className="checkout-tracking-actions">
+            <Link className="button button-secondary order-status-back-button" to={`/pesanan/lacak?nomor=${encodeURIComponent(createdOrder.order_number)}&token=${encodeURIComponent(createdOrder.customer_access_token)}`}>Lihat status pesanan</Link>
+            <Link className="button button-secondary order-status-back-button" to="/pesanan-saya">Pesanan Saya</Link>
+          </div>
         </section>
       ) : lines.length === 0 ? (
         <section className="information-panel order-panel cart-empty-state">
@@ -1788,7 +1925,6 @@ function OrderTrackingPage() {
   const orderNumber = searchParams.get('nomor') ?? ''
   const accessToken = searchParams.get('token') ?? ''
   const [order, setOrder] = useState<OnlineOrderStatus | null>(null)
-  const [showReceipt, setShowReceipt] = useState(false)
   const [businessProfile, setBusinessProfile] = useState(DEFAULT_PUBLIC_BUSINESS_PROFILE)
   const [loading, setLoading] = useState(true)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -1956,138 +2092,129 @@ function OrderTrackingPage() {
         <section className="information-panel order-panel" role="alert"><h2>Pesanan belum dapat ditampilkan.</h2><p>{error}</p><div className="checkout-tracking-actions"><button className="button button-primary" type="button" onClick={() => setRefreshKey((key) => key + 1)}>Coba lagi</button><Link className="button button-secondary" to="/katalog">Kembali ke katalog</Link></div></section>
       ) : order ? (
         <section className="information-panel order-panel checkout-created order-flow-panel">
-          {!showReceipt ? (
-            <>
-              <OrderStatusExperience
-                status={isRejected ? 'rejected' : isCancelled ? 'cancelled' : isConfirmed ? 'paid' : 'pending'}
-                orderNumber={order.order_number}
-                description={isRejected
-                  ? 'Mohon maaf atas ketidaknyamanannya. Pesanan belum dapat kami proses. Lihat alasan penolakan dan kirim laporan kepada admin bila diperlukan.'
-                  : isCancelled
-                    ? 'Pesanan berhasil dibatalkan dan tidak lagi diproses. Terima kasih telah memberi tahu kami.'
-                    : isConfirmed
-                      ? order.fulfillment_status === 'completed'
-                        ? 'Terima kasih telah berbelanja di Ononan Batik. Pesanan kamu sudah lunas dan selesai.'
-                        : order.fulfillment_status === 'shipped'
-                          ? 'Terima kasih telah berbelanja di Ononan Batik. Pesanan sudah lunas dan barang sedang diantar.'
-                          : 'Terima kasih telah berbelanja di Ononan Batik. Pesanan kamu sudah dikonfirmasi admin dan berstatus lunas.'
-                      : 'Pesanan berhasil dicatat dan sedang menunggu konfirmasi admin. Silakan konfirmasi melalui WhatsApp dan tunggu admin menetapkan ongkos kirim serta total akhir.'}
-              >
-                {isConfirmed || isRejected || isCancelled ? (
-                  <Link className="button button-primary" to="/katalog">Beli Lagi</Link>
-                ) : whatsappUrl ? (
-                  <a className="button button-primary" href={whatsappUrl} target="_blank" rel="noreferrer">Konfirmasi via WhatsApp</a>
-                ) : null}
-                <button className="button button-secondary order-status-back-button" type="button" onClick={() => setShowReceipt(true)}>Lihat Nota</button>
-                <Link className="button button-secondary order-status-back-button" to="/pesanan-saya">Kembali</Link>
-                {!isConfirmed && !isRejected && !isCancelled && canCancel ? (
-                  <button className="button button-danger order-status-cancel-button" type="button" disabled={cancelling} onClick={() => void handleCancelOrder()}>
-                    {cancelling ? 'Membatalkan...' : 'Batalkan Pesanan'}
-                  </button>
-                ) : null}
-              </OrderStatusExperience>
+          <OrderStatusInline
+            status={isRejected ? 'rejected' : isCancelled ? 'cancelled' : isConfirmed ? 'paid' : 'pending'}
+            orderNumber={order.order_number}
+            description={isRejected
+              ? 'Mohon maaf atas ketidaknyamanannya. Pesanan belum dapat kami proses. Silakan lihat alasan penolakan di bawah.'
+              : isCancelled
+                ? 'Pesanan sudah dibatalkan dan tidak lagi diproses.'
+                : isConfirmed
+                  ? order.fulfillment_status === 'completed'
+                    ? 'Terima kasih telah berbelanja di Ononan Batik. Pesanan sudah lunas dan selesai.'
+                    : order.fulfillment_status === 'shipped'
+                      ? 'Terima kasih telah berbelanja di Ononan Batik. Pesanan sudah lunas dan barang sedang diantar.'
+                      : 'Terima kasih telah berbelanja di Ononan Batik. Pesanan sudah dikonfirmasi admin dan berstatus lunas.'
+                  : 'Admin belum mengonfirmasi pesanan. Silakan konfirmasi melalui WhatsApp dan tunggu admin menetapkan ongkos kirim serta total akhir.'}
+          >
+            {isConfirmed || isRejected || isCancelled ? (
+              <Link className="button button-primary" to="/katalog">Beli Lagi</Link>
+            ) : whatsappUrl ? (
+              <a className="button button-primary" href={whatsappUrl} target="_blank" rel="noreferrer">Konfirmasi via WhatsApp</a>
+            ) : null}
+            <a className="button button-secondary" href="#nota-pesanan">Lihat Nota</a>
+            {!isConfirmed && !isRejected && !isCancelled && canCancel ? (
+              <button className="button button-danger order-status-cancel-button" type="button" disabled={cancelling} onClick={() => void handleCancelOrder()}>
+                {cancelling ? 'Membatalkan...' : 'Batalkan Pesanan'}
+              </button>
+            ) : null}
+          </OrderStatusInline>
 
-              {cancelling && <OrderStatusLoading compact title="Membatalkan pesanan" description="Sedang memperbarui status dan mengembalikan stok reservasi." />}
-              {message && <div className="checkout-notice success" role="status">{message}</div>}
-              {error && <div className="checkout-page-error" role="alert">{error}</div>}
-              {isRejected && order.rejection_reason && (
-                <div className="order-receipt-rejection"><strong>Alasan penolakan dari admin</strong><p>{order.rejection_reason}</p></div>
-              )}
-
-              {reviewLoading && (isConfirmed || isRejected) && (
-                <section className="customer-review-panel"><OrderStatusLoading compact title="Memeriksa formulir masukan" description="Menghubungkan ke server..." /></section>
-              )}
-              {reviewError && (isConfirmed || isRejected) && (
-                <div className="checkout-page-error" role="alert">{reviewError}</div>
-              )}
-              {reviewMessage && <div className="checkout-notice success" role="status">{reviewMessage}</div>}
-              {reviewStatus?.submitted && (
-                <section className="customer-review-panel customer-review-submitted" aria-label="Ulasan Anda">
-                  <p className="panel-kicker">{isRejected ? 'LAPORAN ANDA' : 'ULASAN ANDA'}</p>
-                  <h2>{isRejected ? 'Terima kasih, laporan Anda sudah diterima.' : 'Terima kasih atas penilaian Anda.'}</h2>
-                  <div className="customer-review-stars customer-review-stars-static" aria-label={`Rating ${reviewStatus.rating ?? 0} dari 5 bintang`}>
-                    {Array.from({ length: 5 }, (_, index) => <span key={index} className={index < (reviewStatus.rating ?? 0) ? 'active' : ''}>★</span>)}
-                    <strong>{reviewStatus.rating}/5</strong>
-                  </div>
-                  {reviewStatus.review_text ? <p className="customer-review-submitted-text">“{reviewStatus.review_text}”</p> : <p className="customer-review-submitted-text">Anda memberi rating tanpa komentar tertulis.</p>}
-                  {reviewStatus.created_at && <p className="customer-review-date">Dikirim {new Date(reviewStatus.created_at).toLocaleString('id-ID')}</p>}
-                </section>
-              )}
-              {reviewStatus?.eligible && !reviewStatus.submitted && (
-                <section className="customer-review-panel" aria-label={isRejected ? 'Kirim laporan kepada admin' : 'Beri rating dan ulasan'}>
-                  <p className="panel-kicker">{isRejected ? 'MASUKAN PELANGGAN' : 'BAGIKAN PENGALAMAN'}</p>
-                  <h2>{isRejected ? 'Kirim laporan (opsional)' : 'Bagaimana pengalaman Anda?'}</h2>
-                  <p className="customer-review-description">{isRejected ? 'Kolom laporan bersifat opsional. Pilih penilaian agar masukan dapat dikirim dan diteruskan ke admin melalui menu Notifikasi & Ulasan Pelanggan.' : 'Rating dan ulasan ini opsional. Masukan Anda membantu Ononan Batik meningkatkan layanan.'}</p>
-                  <form onSubmit={(event) => void handleSubmitCustomerReview(event)}>
-                    {reviewSubmitting && <OrderStatusLoading compact title={isRejected ? 'Mengirim laporan' : 'Mengirim ulasan'} description="Sedang menyimpan masukan ke server. Mohon tunggu responsnya." />}
-                    <label className="customer-review-label">{isRejected ? 'Penilaian (wajib untuk mengirim laporan)' : 'Rating Anda'}</label>
-                    <div className="customer-review-stars" role="radiogroup" aria-label="Pilih rating dari 1 sampai 5 bintang">
-                      {Array.from({ length: 5 }, (_, index) => {
-                        const value = index + 1
-                        return (
-                          <button
-                            key={value}
-                            type="button"
-                            role="radio"
-                            aria-checked={reviewRating === value}
-                            aria-label={`${value} bintang`}
-                            className={value <= reviewRating ? 'active' : ''}
-                            onClick={() => setReviewRating(value)}
-                            disabled={reviewSubmitting}
-                          >★</button>
-                        )
-                      })}
-                      <span>{reviewRating} dari 5</span>
-                    </div>
-                    <label className="customer-review-label" htmlFor="customer-order-review-text">{isRejected ? 'Laporan / masukan (opsional)' : 'Ulasan (opsional)'}</label>
-                    <textarea
-                      id="customer-order-review-text"
-                      value={reviewText}
-                      onChange={(event) => setReviewText(event.target.value)}
-                      maxLength={1200}
-                      rows={4}
-                      placeholder={isRejected ? 'Ceritakan kendala atau alasan yang ingin disampaikan kepada admin...' : 'Ceritakan pengalaman Anda berbelanja di Ononan Batik...'}
-                      disabled={reviewSubmitting}
-                    />
-                    <div className="customer-review-form-footer">
-                      <span>{reviewText.length}/1200 karakter</span>
-                      <button className="button button-primary" type="submit" disabled={reviewSubmitting}>
-                        {reviewSubmitting ? (isRejected ? 'Mengirim laporan...' : 'Mengirim ulasan...') : (isRejected ? 'Kirim laporan ke admin' : 'Kirim rating & ulasan')}
-                      </button>
-                    </div>
-                  </form>
-                </section>
-              )}
-              <div className="checkout-tracking-actions order-status-refresh-actions">
-                <button className="button button-secondary order-status-back-button" type="button" onClick={() => setRefreshKey((key) => key + 1)} disabled={loading}>Muat ulang status</button>
-              </div>
-              <p className="checkout-expiry">Status ini selalu diambil dari server saat halaman dibuka atau dimuat ulang. Tautan pelacakan bersifat rahasia karena memberi akses ke data pesanan.</p>
-            </>
-          ) : (
-            <>
-              <div className="order-status-receipt-toolbar">
-                <button className="button button-secondary order-status-back-button" type="button" onClick={() => setShowReceipt(false)}>Kembali ke status pesanan</button>
-                <Link className="button button-primary" to="/katalog">Beli Lagi</Link>
-              </div>
-              <OnlineOrderReceipt
-                orderNumber={order.order_number}
-                createdAt={order.created_at}
-                customerName={order.customer_name}
-                customerPhone={order.customer_phone}
-                customerAddress={order.customer_address}
-                paymentMethod={order.payment_method}
-                subtotal={order.subtotal}
-                shippingCost={order.shipping_cost}
-                totalAmount={order.total_amount}
-                shippingConfirmed={Boolean(order.shipping_confirmed_at)}
-                paymentStatus={order.payment_status}
-                fulfillmentStatus={order.fulfillment_status}
-                rejectionReason={order.rejection_reason}
-                notes={order.notes}
-                items={receiptItems}
-              />
-            </>
+          {cancelling && <OrderStatusLoading compact title="Membatalkan pesanan" description="Sedang memperbarui status dan mengembalikan stok reservasi." />}
+          {message && <div className="checkout-notice success" role="status">{message}</div>}
+          {error && <div className="checkout-page-error" role="alert">{error}</div>}
+          {isRejected && order.rejection_reason && (
+            <div className="order-receipt-rejection"><strong>Alasan penolakan dari admin</strong><p>{order.rejection_reason}</p></div>
           )}
+
+          <div id="nota-pesanan" className="order-receipt-section">
+            <OnlineOrderReceipt
+              orderNumber={order.order_number}
+              createdAt={order.created_at}
+              customerName={order.customer_name}
+              customerPhone={order.customer_phone}
+              customerAddress={order.customer_address}
+              paymentMethod={order.payment_method}
+              subtotal={order.subtotal}
+              shippingCost={order.shipping_cost}
+              totalAmount={order.total_amount}
+              shippingConfirmed={Boolean(order.shipping_confirmed_at)}
+              paymentStatus={order.payment_status}
+              fulfillmentStatus={order.fulfillment_status}
+              rejectionReason={order.rejection_reason}
+              notes={order.notes}
+              items={receiptItems}
+            />
+          </div>
+
+          {reviewLoading && (isConfirmed || isRejected) && (
+            <section className="customer-review-panel"><OrderStatusLoading compact title="Memeriksa formulir masukan" description="Menghubungkan ke server..." /></section>
+          )}
+          {reviewError && (isConfirmed || isRejected) && (
+            <div className="checkout-page-error" role="alert">{reviewError}</div>
+          )}
+          {reviewMessage && <div className="checkout-notice success" role="status">{reviewMessage}</div>}
+          {reviewStatus?.submitted && (
+            <section className="customer-review-panel customer-review-submitted" aria-label="Ulasan Anda">
+              <p className="panel-kicker">{isRejected ? 'LAPORAN ANDA' : 'ULASAN ANDA'}</p>
+              <h2>{isRejected ? 'Terima kasih, laporan Anda sudah diterima.' : 'Terima kasih atas penilaian Anda.'}</h2>
+              <div className="customer-review-stars customer-review-stars-static" aria-label={`Rating ${reviewStatus.rating ?? 0} dari 5 bintang`}>
+                {Array.from({ length: 5 }, (_, index) => <span key={index} className={index < (reviewStatus.rating ?? 0) ? 'active' : ''}>★</span>)}
+                <strong>{reviewStatus.rating}/5</strong>
+              </div>
+              {reviewStatus.review_text ? <p className="customer-review-submitted-text">“{reviewStatus.review_text}”</p> : <p className="customer-review-submitted-text">Anda memberi rating tanpa komentar tertulis.</p>}
+              {reviewStatus.created_at && <p className="customer-review-date">Dikirim {new Date(reviewStatus.created_at).toLocaleString('id-ID')}</p>}
+            </section>
+          )}
+          {reviewStatus?.eligible && !reviewStatus.submitted && (
+            <section className="customer-review-panel" aria-label={isRejected ? 'Kirim laporan kepada admin' : 'Beri rating dan ulasan'}>
+              <p className="panel-kicker">{isRejected ? 'MASUKAN PELANGGAN' : 'BAGIKAN PENGALAMAN'}</p>
+              <h2>{isRejected ? 'Kirim laporan (opsional)' : 'Bagaimana pengalaman Anda?'}</h2>
+              <p className="customer-review-description">{isRejected ? 'Kolom laporan bersifat opsional. Pilih penilaian agar masukan dapat dikirim dan diteruskan ke admin melalui menu Notifikasi & Ulasan Pelanggan.' : 'Rating dan ulasan ini opsional. Masukan Anda membantu Ononan Batik meningkatkan layanan.'}</p>
+              <form onSubmit={(event) => void handleSubmitCustomerReview(event)}>
+                {reviewSubmitting && <OrderStatusLoading compact title={isRejected ? 'Mengirim laporan' : 'Mengirim ulasan'} description="Sedang menyimpan masukan ke server. Mohon tunggu responsnya." />}
+                <label className="customer-review-label">{isRejected ? 'Penilaian (wajib untuk mengirim laporan)' : 'Rating Anda'}</label>
+                <div className="customer-review-stars" role="radiogroup" aria-label="Pilih rating dari 1 sampai 5 bintang">
+                  {Array.from({ length: 5 }, (_, index) => {
+                    const value = index + 1
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={reviewRating === value}
+                        aria-label={`${value} bintang`}
+                        className={value <= reviewRating ? 'active' : ''}
+                        onClick={() => setReviewRating(value)}
+                        disabled={reviewSubmitting}
+                      >★</button>
+                    )
+                  })}
+                  <span>{reviewRating} dari 5</span>
+                </div>
+                <label className="customer-review-label" htmlFor="customer-order-review-text">{isRejected ? 'Laporan / masukan (opsional)' : 'Ulasan (opsional)'}</label>
+                <textarea
+                  id="customer-order-review-text"
+                  value={reviewText}
+                  onChange={(event) => setReviewText(event.target.value)}
+                  maxLength={1200}
+                  rows={4}
+                  placeholder={isRejected ? 'Ceritakan kendala atau alasan yang ingin disampaikan kepada admin...' : 'Ceritakan pengalaman Anda berbelanja di Ononan Batik...'}
+                  disabled={reviewSubmitting}
+                />
+                <div className="customer-review-form-footer">
+                  <span>{reviewText.length}/1200 karakter</span>
+                  <button className="button button-primary" type="submit" disabled={reviewSubmitting}>
+                    {reviewSubmitting ? (isRejected ? 'Mengirim laporan...' : 'Mengirim ulasan...') : (isRejected ? 'Kirim laporan ke admin' : 'Kirim rating & ulasan')}
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
+          <div className="checkout-tracking-actions order-status-refresh-actions">
+            <button className="button button-secondary order-status-back-button" type="button" onClick={() => setRefreshKey((key) => key + 1)} disabled={loading}>Muat ulang status</button>
+          </div>
+          <p className="checkout-expiry">Status pesanan selalu diambil dari server saat halaman dibuka atau dimuat ulang. Tautan pelacakan bersifat rahasia karena memberi akses ke data pesanan.</p>
         </section>
       ) : null}
     </PageLayout>
@@ -2231,6 +2358,102 @@ function NotFoundPage() {
   )
 }
 
+
+function CustomerOrderStatusNotificationHost() {
+  const [notifications, setNotifications] = useState<OrderStatusToastItem[]>([])
+  const location = useLocation()
+
+  const dismissNotification = useCallback((id: string) => {
+    setNotifications((current) => current.filter((item) => item.id !== id))
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    let checking = false
+
+    async function checkForOrderUpdates() {
+      if (checking || document.visibilityState === 'hidden' || location.pathname.startsWith('/admin')) return
+      checking = true
+      try {
+        const savedOrders = readSavedCustomerOrders()
+        if (savedOrders.length === 0) return
+
+        const snapshots = readCustomerOrderStatusSnapshots()
+        const ordersToCheck = savedOrders.filter((saved) => {
+          const previous = snapshots[saved.order_number]
+          return !previous || previous === 'pending'
+        })
+        if (ordersToCheck.length === 0) return
+
+        const results = await Promise.all(ordersToCheck.map(async (saved) => {
+          try {
+            const result = await fetchOnlineOrderStatus(saved.order_number, saved.customer_access_token)
+            return { saved, order: result.data }
+          } catch (error) {
+            console.warn('Pembaruan notifikasi pesanan belum dapat diperiksa:', error)
+            return { saved, order: null }
+          }
+        }))
+
+        if (!active) return
+
+        const nextSnapshots = { ...snapshots }
+        const newNotifications: OrderStatusToastItem[] = []
+
+        for (const result of results) {
+          if (!result.order) continue
+          const current = getCustomerOrderStatusSnapshot(result.order)
+          const previous = snapshots[result.saved.order_number]
+
+          if (current !== 'pending' && current !== previous) {
+            newNotifications.push({
+              id: `${result.saved.order_number}:${current}`,
+              orderNumber: result.saved.order_number,
+              status: current,
+            })
+          }
+          nextSnapshots[result.saved.order_number] = current
+        }
+
+        writeCustomerOrderStatusSnapshots(nextSnapshots)
+        if (newNotifications.length > 0) {
+          setNotifications((current) => {
+            const combined = [...current, ...newNotifications]
+            return combined.filter((item, index) => combined.findIndex((candidate) => candidate.id === item.id) === index).slice(-3)
+          })
+        }
+      } finally {
+        checking = false
+      }
+    }
+
+    const handleFocus = () => { void checkForOrderUpdates() }
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void checkForOrderUpdates()
+    }
+
+    void checkForOrderUpdates()
+    window.addEventListener('focus', handleFocus)
+    window.addEventListener('ononan:customer-orders-updated', handleFocus)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+
+    return () => {
+      active = false
+      window.removeEventListener('focus', handleFocus)
+      window.removeEventListener('ononan:customer-orders-updated', handleFocus)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
+  }, [location.pathname])
+
+  return (
+    <div className="order-update-toast-stack" aria-label="Notifikasi pembaruan pesanan">
+      {notifications.map((notification) => (
+        <OrderStatusNotification key={notification.id} notification={notification} onDismiss={dismissNotification} />
+      ))}
+    </div>
+  )
+}
+
 function AppRoutes() {
   return (
     <Routes>
@@ -2261,8 +2484,9 @@ function AppRoutes() {
 export default function App() {
   return (
     <BrowserRouter>
-  <GlobalLoadingOverlay />
-  <AppRoutes />
-</BrowserRouter>
+      <GlobalLoadingOverlay />
+      <CustomerOrderStatusNotificationHost />
+      <AppRoutes />
+    </BrowserRouter>
   )
 }

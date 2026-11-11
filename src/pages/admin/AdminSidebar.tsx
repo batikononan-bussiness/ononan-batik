@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import './AdminSidebar.css'
 
@@ -8,7 +9,7 @@ type Props = {
   onLogout: () => void | Promise<void>
 }
 
-type MenuIconName = 'dashboard' | 'chart' | 'cart' | 'receipt' | 'package' | 'settings'
+type MenuIconName = 'dashboard' | 'chart' | 'cart' | 'receipt' | 'package' | 'settings' | 'more'
 
 type MenuItem = {
   key: AdminNavItem
@@ -105,21 +106,36 @@ function MenuIcon({ name }: { name: MenuIconName }) {
           <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.03a1.7 1.7 0 0 0-1.78.55l-.05.07h-3.4l-.02-.08a1.7 1.7 0 0 0-1.35-1.16 1.7 1.7 0 0 0-1.52.62l-.05.06-2.94-1.7.02-.08a1.7 1.7 0 0 0-.55-1.78l-.07-.05v-3.4l.08-.02a1.7 1.7 0 0 0 1.16-1.35 1.7 1.7 0 0 0-.62-1.52l-.06-.05 1.7-2.94.08.02a1.7 1.7 0 0 0 1.78-.55l.05-.07h3.4l.02.08a1.7 1.7 0 0 0 1.35 1.16 1.7 1.7 0 0 0 1.52-.62l.05-.06 2.94 1.7-.02.08a1.7 1.7 0 0 0 .55 1.78l.07.05v3.4l-.08.02a1.7 1.7 0 0 0-1.16 1.35Z" transform="translate(-1 -1) scale(1.08)" />
         </svg>
       )
+    case 'more':
+      return (
+        <svg {...shared}>
+          <circle cx="5" cy="12" r="1.4" />
+          <circle cx="12" cy="12" r="1.4" />
+          <circle cx="19" cy="12" r="1.4" />
+        </svg>
+      )
   }
 }
 
 export default function AdminSidebar({ activeItem, onLogout }: Props) {
   const navigate = useNavigate()
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreIsActive = activeItem === 'products' || activeItem === 'settings'
+
+  const goTo = (path: string) => {
+    setMoreOpen(false)
+    navigate(path)
+  }
 
   return (
     <aside className="admin-sidebar">
       <Link to="/admin/dashboard" className="admin-sidebar-brand">
-  <img
-    className="admin-sidebar-logo-image"
-    src="/images/ononan-batik-logo.png"
-    alt="Logo Ononan Batik"
-  />
-</Link>
+        <img
+          className="admin-sidebar-logo-image"
+          src="/images/ononan-batik-logo.png"
+          alt="Logo Ononan Batik"
+        />
+      </Link>
 
       <nav className="admin-sidebar-nav admin-sidebar-nav-grouped" aria-label="Navigasi admin">
         {menuGroups.map((group) => (
@@ -163,6 +179,45 @@ export default function AdminSidebar({ activeItem, onLogout }: Props) {
           Keluar
         </button>
       </div>
+
+      <nav className="admin-mobile-tabbar" aria-label="Navigasi admin mobile">
+        <button type="button" className={`admin-mobile-tab${activeItem === 'dashboard' ? ' active' : ''}`} aria-current={activeItem === 'dashboard' ? 'page' : undefined} onClick={() => goTo('/admin/dashboard')}>
+          <MenuIcon name="dashboard" /><span>Dashboard</span>
+        </button>
+        <button type="button" className={`admin-mobile-tab${activeItem === 'reports' ? ' active' : ''}`} aria-current={activeItem === 'reports' ? 'page' : undefined} onClick={() => goTo('/admin/reports')}>
+          <MenuIcon name="chart" /><span>Laporan</span>
+        </button>
+        <button type="button" className={`admin-mobile-tab${activeItem === 'online' ? ' active' : ''}`} aria-current={activeItem === 'online' ? 'page' : undefined} onClick={() => goTo('/admin/online-orders')}>
+          <MenuIcon name="cart" /><span>Online</span>
+        </button>
+        <button type="button" className={`admin-mobile-tab${activeItem === 'offline' ? ' active' : ''}`} aria-current={activeItem === 'offline' ? 'page' : undefined} onClick={() => goTo('/admin/transactions')}>
+          <MenuIcon name="receipt" /><span>Offline</span>
+        </button>
+        <div className="admin-mobile-more-wrap">
+          <button
+            type="button"
+            className={`admin-mobile-tab${moreIsActive || moreOpen ? ' active' : ''}`}
+            aria-expanded={moreOpen}
+            aria-haspopup="menu"
+            onClick={() => setMoreOpen((current) => !current)}
+          >
+            <MenuIcon name="more" /><span>Lainnya</span>
+          </button>
+          {moreOpen && (
+            <div className="admin-mobile-more-menu" role="menu">
+              <button type="button" role="menuitem" className={activeItem === 'products' ? 'active' : ''} onClick={() => goTo('/admin/products')}>
+                <MenuIcon name="package" /><span>Produk &amp; Stok</span>
+              </button>
+              <button type="button" role="menuitem" className={activeItem === 'settings' ? 'active' : ''} onClick={() => goTo('/admin/settings')}>
+                <MenuIcon name="settings" /><span>Pengaturan</span>
+              </button>
+              <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); void onLogout() }}>
+                <span className="admin-more-logout-icon" aria-hidden="true">↪</span><span>Keluar</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </nav>
     </aside>
   )
 }

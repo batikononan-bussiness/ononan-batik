@@ -245,3 +245,187 @@
     white-space: normal;
   }
 }
+
+/* Admin desktop keeps the full sidebar; phones use a fixed bottom tab bar. */
+.admin-mobile-tabbar {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .admin-sidebar {
+    position: fixed !important;
+    z-index: 150;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    top: auto !important;
+    display: block;
+    width: 100%;
+    height: auto !important;
+    min-height: 0;
+    margin: 0;
+    padding: 7px 8px calc(7px + env(safe-area-inset-bottom, 0px));
+    border: 0;
+    border-top: 1px solid rgba(221, 192, 162, 0.24);
+    background: rgba(37, 24, 17, 0.98);
+    box-shadow: 0 -10px 30px rgba(22, 12, 6, 0.2);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+
+  .admin-sidebar-brand,
+  .admin-sidebar-nav.admin-sidebar-nav-grouped,
+  .admin-sidebar-bottom {
+    display: none !important;
+  }
+
+  .admin-mobile-tabbar {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 2px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .admin-mobile-tab,
+  .admin-mobile-tabbar button {
+    min-width: 0;
+    min-height: 51px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 5px 2px;
+    border: 0;
+    border-radius: 13px;
+    background: transparent;
+    color: #cdbba9;
+    font: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .admin-mobile-tab svg,
+  .admin-mobile-tabbar button svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
+    color: currentColor;
+  }
+
+  .admin-mobile-tab span {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 9px;
+    font-weight: 600;
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .admin-mobile-tab.active,
+  .admin-mobile-tabbar button.active {
+    background: rgba(221, 192, 162, 0.16);
+    color: #fff3e5;
+  }
+
+  .admin-mobile-tab:focus-visible,
+  .admin-mobile-tabbar button:focus-visible {
+    outline: 2px solid #d7b995;
+    outline-offset: 2px;
+  }
+
+  .admin-mobile-more-wrap {
+    position: relative;
+    min-width: 0;
+  }
+
+  .admin-mobile-more-wrap > .admin-mobile-tab {
+    width: 100%;
+    height: 100%;
+  }
+
+  .admin-mobile-more-menu {
+    position: absolute;
+    right: 1px;
+    bottom: calc(100% + 12px);
+    display: grid;
+    width: min(205px, calc(100vw - 28px));
+    gap: 4px;
+    padding: 8px;
+    border: 1px solid rgba(221, 192, 162, 0.24);
+    border-radius: 17px;
+    background: #2b1c14;
+    box-shadow: 0 12px 32px rgba(15, 8, 4, 0.32);
+    animation: admin-menu-rise 180ms ease both;
+  }
+
+  .admin-mobile-more-menu button {
+    display: flex;
+    width: 100%;
+    min-height: 43px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 11px;
+    padding: 0 11px;
+    border-radius: 11px;
+    color: #f1e2d2;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .admin-mobile-more-menu button:hover,
+  .admin-mobile-more-menu button.active {
+    background: rgba(221, 192, 162, 0.15);
+  }
+
+  .admin-mobile-more-menu button svg {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+  }
+
+  .admin-mobile-more-menu .admin-more-logout-icon {
+    display: inline-flex;
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    align-items: center;
+    justify-content: center;
+    color: #e2b49f;
+    font-size: 20px;
+  }
+
+  .admin-shell > .admin-main {
+    min-height: 100vh;
+    min-height: 100svh;
+    padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@keyframes admin-menu-rise {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-mobile-more-menu {
+    animation: none !important;
+  }
+}
+
+@media (max-width: 760px) {
+  .admin-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: 100%;
+    overflow-x: clip;
+  }
+}
