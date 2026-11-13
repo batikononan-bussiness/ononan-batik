@@ -1,6 +1,17 @@
 
 import { supabase } from './supabaseClient'
 
+export type CatalogSize = {
+  id: string
+  size_label: string
+  stock_quantity: number
+  low_stock_threshold: number
+  is_active: boolean
+  /** True when this size came from the product-wide default size list. */
+  is_template_size?: boolean
+  sort_order?: number
+}
+
 export type CatalogVariant = {
   id: string
   variant_name: string
@@ -10,6 +21,7 @@ export type CatalogVariant = {
   low_stock_threshold: number
   is_active: boolean
   variant_image_path: string | null
+  sizes: CatalogSize[]
 }
 
 export type CatalogImage = {
@@ -47,7 +59,16 @@ const PRODUCT_FIELDS = `
     stock_quantity,
     low_stock_threshold,
     is_active,
-    variant_image_path
+    variant_image_path,
+    sizes:product_variant_sizes(
+      id,
+      size_label,
+      stock_quantity,
+      low_stock_threshold,
+      is_active,
+      is_template_size,
+      sort_order
+    )
   ),
   images:product_images(
     storage_path,
@@ -56,6 +77,18 @@ const PRODUCT_FIELDS = `
     sort_order
   )
 `
+
+function sortProductSizeOptions(product: CatalogProduct): CatalogProduct {
+  return {
+    ...product,
+    variants: (product.variants ?? []).map((variant) => ({
+      ...variant,
+      sizes: [...(variant.sizes ?? [])].sort((a, b) =>
+        (a.sort_order ?? 0) - (b.sort_order ?? 0),
+      ),
+    })),
+  }
+}
 
 export async function fetchPublicProducts(): Promise<{
   products: CatalogProduct[]
@@ -74,7 +107,7 @@ export async function fetchPublicProducts(): Promise<{
   }
 
   return {
-    products: (data ?? []) as unknown as CatalogProduct[],
+    products: ((data ?? []) as unknown as CatalogProduct[]).map(sortProductSizeOptions),
     error: null,
   }
 }
@@ -99,7 +132,7 @@ export async function fetchPublicProductById(
   }
 
   return {
-    product: data as unknown as CatalogProduct | null,
+    product: data ? sortProductSizeOptions(data as unknown as CatalogProduct) : null,
     error: null,
   }
 }

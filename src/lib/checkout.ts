@@ -3,7 +3,7 @@ import { supabase } from './supabaseClient'
 export type OnlinePaymentMethod = 'bank_transfer'
 
 export type CreateOnlineOrderInput = {
-  items: Array<{ variant_id: string; quantity: number }>
+  items: Array<{ variant_id: string; size_id?: string | null; quantity: number }>
   customer_name: string
   customer_phone: string
   customer_address: string

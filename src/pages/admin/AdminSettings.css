@@ -265,3 +265,27 @@
   .admin-settings-actions { align-items: stretch; flex-direction: column; }
   .admin-settings-actions > button { width: 100%; min-height: 42px; }
 }
+
+
+.admin-operating-hours-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  align-items: center;
+  padding: 12px 13px;
+  border: 1px solid var(--admin-line, #e5d9cc);
+  background: #f8f1e9;
+  color: var(--admin-brown-900, #342319);
+  font-size: 12px;
+}
+.admin-operating-hours-days span { color: #8b4338; font-weight: 600; }
+.admin-operating-hours-note {
+  padding: 12px 13px;
+  border: 1px solid #d9b77e;
+  background: #fff8e9;
+  color: #765a32;
+  font-size: 12px;
+  line-height: 1.7;
+  font-weight: 400;
+}
+.admin-settings-field-help { color: var(--admin-muted, #88796b); font-size: 11px; line-height: 1.65; font-weight: 400; }

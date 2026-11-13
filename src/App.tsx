@@ -147,6 +147,7 @@ type CustomerCartLine = {
   variant_id: string
   quantity: number
   requested_size: string
+  size_id?: string | null
 }
 
 const CUSTOMER_CART_STORAGE_KEY = 'ononan-batik-customer-cart-v1'
@@ -163,7 +164,8 @@ function readCustomerCart(): CustomerCartLine[] {
       typeof item.product_id === 'string' && item.product_id.length > 0 &&
       typeof item.variant_id === 'string' && item.variant_id.length > 0 &&
       Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 99 &&
-      typeof item.requested_size === 'string' && item.requested_size.trim().length > 0
+      typeof item.requested_size === 'string' && item.requested_size.trim().length > 0 &&
+      (item.size_id == null || typeof item.size_id === 'string')
     )).slice(0, 30)
   } catch {
     return []
@@ -478,6 +480,13 @@ function SiteFooter() {
 
 function HomePage() {
   const [activeHeroBackground, setActiveHeroBackground] = useState(0)
+  const [businessProfile, setBusinessProfile] = useState(DEFAULT_PUBLIC_BUSINESS_PROFILE)
+
+  useEffect(() => {
+    let active = true
+    fetchPublicBusinessProfile().then((profile) => { if (active) setBusinessProfile(profile) })
+    return () => { active = false }
+  }, [])
 
   useEffect(() => {
     // Honor the visitor's reduced-motion preference.
@@ -554,6 +563,15 @@ function HomePage() {
           </span>
         </section>
       </main>
+
+      <section className="home-operating-hours" aria-label="Jam operasional Ononan Batik">
+        <div className="home-operating-hours-icon" aria-hidden="true">◷</div>
+        <div className="home-operating-hours-copy">
+          <span className="home-operating-hours-kicker">JAM OPERASIONAL</span>
+          <strong>Senin–Sabtu · {businessProfile.open_time.replace(':', '.')}–{businessProfile.close_time.replace(':', '.')} WIB</strong>
+          <p>Minggu tutup. Libur nasional atau tanggal merah tetap buka.</p>
+        </div>
+      </section>
 
       <SiteFooter />
     </div>
@@ -685,7 +703,8 @@ function ProfilePage() {
             <div className="profile-info-icon"><ProfileInfoIcon kind="clock" /></div>
             <div>
               <h2>Hari dan Jam Operasional</h2>
-              <p>{businessProfile.operating_hours || DEFAULT_PUBLIC_BUSINESS_PROFILE.operating_hours}</p>
+              <p>Senin–Sabtu, {businessProfile.open_time.replace(':', '.')}–{businessProfile.close_time.replace(':', '.')} WIB</p>
+              <small className="profile-operating-note">Minggu tutup. Libur nasional atau tanggal merah tetap buka.</small>
             </div>
           </article>
         </section>
@@ -1019,16 +1038,41 @@ function CatalogPage({ bestSeller = false }: { bestSeller?: boolean }) {
             const maxPrice =
               prices.length > 0 ? Math.max(...prices) : null
 
+            // Produk yang sudah memakai inventori ukuran harus membaca stok dari
+            // product_variant_sizes. stock_quantity pada product_variants adalah
+            // stok model lama dan bisa menjadi 0 setelah stok dipindahkan ke ukuran.
+            // Jangan menjumlahkan keduanya agar stok tidak terhitung dua kali.
+            const getVariantAvailableStock = (variant: (typeof variants)[number]) => {
+              const configuredSizes = variant.sizes ?? []
+              if (configuredSizes.length > 0) {
+                return configuredSizes
+                  .filter((size) => size.is_active)
+                  .reduce(
+                    (total, size) => total + Math.max(0, Number(size.stock_quantity) || 0),
+                    0,
+                  )
+              }
+              return Math.max(0, Number(variant.stock_quantity) || 0)
+            }
+
             const stock = variants.reduce(
-              (total, variant) => total + variant.stock_quantity,
+              (total, variant) => total + getVariantAvailableStock(variant),
               0,
             )
 
-            const lowStock = variants.some(
-              (variant) =>
-                variant.stock_quantity > 0 &&
-                variant.stock_quantity <= variant.low_stock_threshold,
-            )
+            const lowStock = variants.some((variant) => {
+              const configuredSizes = variant.sizes ?? []
+              if (configuredSizes.length > 0) {
+                return configuredSizes.some((size) => {
+                  const sizeStock = Math.max(0, Number(size.stock_quantity) || 0)
+                  const threshold = Math.max(0, Number(size.low_stock_threshold) || 0)
+                  return size.is_active && sizeStock > 0 && sizeStock <= threshold
+                })
+              }
+              const legacyStock = Math.max(0, Number(variant.stock_quantity) || 0)
+              const legacyThreshold = Math.max(0, Number(variant.low_stock_threshold) || 0)
+              return legacyStock > 0 && legacyStock <= legacyThreshold
+            })
 
             const images = [...product.images].sort(
               (a, b) =>
@@ -1144,8 +1188,16 @@ function OrderPage() {
   const [selectedVariantId, setSelectedVariantId] = useState('')
   const [quantity, setQuantity] = useState('1')
   const [requestedSize, setRequestedSize] = useState('')
+  const [selectedSizeId, setSelectedSizeId] = useState('')
   const [bestSellerStats, setBestSellerStats] = useState<BestSellerStat[]>([])
   const [showSoldCount, setShowSoldCount] = useState(true)
+  const [businessProfile, setBusinessProfile] = useState(DEFAULT_PUBLIC_BUSINESS_PROFILE)
+
+  useEffect(() => {
+    let active = true
+    fetchPublicBusinessProfile().then((profile) => { if (active) setBusinessProfile(profile) })
+    return () => { active = false }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -1165,6 +1217,7 @@ function OrderPage() {
     // Reset the product form when the product query changes; this is intentional route-synchronization.
     setSubmitError(null)
     setRequestedSize('')
+    setSelectedSizeId('')
 
     if (!productId) {
       setProduct(null)
@@ -1185,9 +1238,14 @@ function OrderPage() {
         setProduct(nextProduct)
         setError(fetchError)
         const firstAvailable = nextProduct?.variants.find(
-          (variant) => variant.is_active && variant.stock_quantity > 0,
+          (variant) => variant.is_active && (
+            variant.sizes?.some((size) => size.is_active && size.stock_quantity > 0)
+            || (!variant.sizes?.length && variant.stock_quantity > 0)
+          ),
         )
         setSelectedVariantId(firstAvailable?.id ?? '')
+        const firstSize = firstAvailable?.sizes?.find((size) => size.is_active && size.stock_quantity > 0)
+        setSelectedSizeId(firstSize?.id ?? '')
         setLoading(false)
       })
       .catch((err: unknown) => {
@@ -1230,15 +1288,23 @@ function OrderPage() {
     if (bRank !== undefined) return 1
     return 0
   })
+  const variantHasAvailableStock = (variant: (typeof variants)[number]) =>
+    variant.sizes?.length
+      ? variant.sizes.some((size) => size.is_active && size.stock_quantity > 0)
+      : variant.stock_quantity > 0
   const selectedVariant = variants.find((variant) => variant.id === selectedVariantId)
-    ?? variants.find((variant) => variant.stock_quantity > 0)
+    ?? variants.find(variantHasAvailableStock)
     ?? null
+  const activeSizes = selectedVariant?.sizes?.filter((size) => size.is_active) ?? []
+  const hasConfiguredSizes = (selectedVariant?.sizes?.length ?? 0) > 0
+  const selectedSize = activeSizes.find((size) => size.id === selectedSizeId) ?? null
+  const availableStock = hasConfiguredSizes ? (selectedSize?.stock_quantity ?? 0) : (selectedVariant?.stock_quantity ?? 0)
   const numericQuantity = Number(quantity)
   const validQuantity = Number.isInteger(numericQuantity)
     && numericQuantity >= 1
     && numericQuantity <= 99
     && Boolean(selectedVariant)
-    && numericQuantity <= (selectedVariant?.stock_quantity ?? 0)
+    && numericQuantity <= availableStock
   const subtotal = selectedVariant && validQuantity
     ? Number(selectedVariant.price) * numericQuantity
     : 0
@@ -1260,24 +1326,30 @@ function OrderPage() {
       setSubmitError('Jumlah harus berupa bilangan bulat antara 1 dan 99.')
       return
     }
-    if (!requestedSize.trim()) {
-      setSubmitError('Isi ukuran yang diinginkan, atau tulis “Sesuai ukuran produk” jika mengikuti deskripsi katalog.')
+    const sizeLabel = hasConfiguredSizes ? selectedSize?.size_label ?? '' : requestedSize.trim()
+    if (hasConfiguredSizes && !selectedSize) {
+      setSubmitError('Pilih ukuran yang masih tersedia untuk motif ini.')
+      return
+    }
+    if (!hasConfiguredSizes && !requestedSize.trim()) {
+      setSubmitError('Isi ukuran atau keterangan ukuran produk ini.')
       return
     }
 
     const existing = readCustomerCart()
-    const quantityAlreadyInCart = existing
-      .filter((line) => line.variant_id === selectedVariant.id)
-      .reduce((total, line) => total + line.quantity, 0)
-    if (quantityAlreadyInCart + numericQuantity > selectedVariant.stock_quantity) {
-      setSubmitError(`Keranjang sudah berisi ${quantityAlreadyInCart} unit varian ini, sedangkan stok tersedia ${selectedVariant.stock_quantity}. Kurangi jumlah sebelum menambahkan.`)
+    const cartKeyMatches = (line: CustomerCartLine) => hasConfiguredSizes
+      ? line.variant_id === selectedVariant.id && line.size_id === selectedSize?.id
+      : line.variant_id === selectedVariant.id && !line.size_id
+    const quantityAlreadyInCart = existing.filter(cartKeyMatches).reduce((total, line) => total + line.quantity, 0)
+    if (quantityAlreadyInCart + numericQuantity > availableStock) {
+      setSubmitError(`Keranjang sudah berisi ${quantityAlreadyInCart} unit untuk ukuran ini, sedangkan stok tersedia ${availableStock}. Kurangi jumlah sebelum menambahkan.`)
       return
     }
 
     const sameLineIndex = existing.findIndex((line) =>
       line.product_id === product.id &&
       line.variant_id === selectedVariant.id &&
-      line.requested_size.trim().toLocaleLowerCase('id-ID') === requestedSize.trim().toLocaleLowerCase('id-ID'),
+      (hasConfiguredSizes ? line.size_id === selectedSize?.id : !line.size_id && line.requested_size.trim().toLocaleLowerCase('id-ID') === sizeLabel.toLocaleLowerCase('id-ID')),
     )
 
     let next: CustomerCartLine[]
@@ -1294,7 +1366,8 @@ function OrderPage() {
         product_id: product.id,
         variant_id: selectedVariant.id,
         quantity: numericQuantity,
-        requested_size: requestedSize.trim(),
+        requested_size: sizeLabel,
+        size_id: hasConfiguredSizes ? selectedSize?.id ?? null : null,
       }]
     }
 
@@ -1333,7 +1406,7 @@ function OrderPage() {
             <Link className="button button-secondary" to="/keranjang">Lihat Keranjang ({countCustomerCartItems()})</Link>
           </div>
         </section>
-      ) : variants.length === 0 || !variants.some((variant) => variant.stock_quantity > 0) ? (
+      ) : variants.length === 0 || !variants.some(variantHasAvailableStock) ? (
         <section className="information-panel order-panel">
           <span className="panel-kicker">PRODUK PILIHAN</span>
           <h2>{product.name}</h2>
@@ -1343,6 +1416,10 @@ function OrderPage() {
       ) : (
         <form className="checkout-form" onSubmit={handleAddToCart}>
           <div className="checkout-form-fields information-panel order-panel">
+            <div className="checkout-operating-notice" role="note">
+              <span className="checkout-operating-notice-icon" aria-hidden="true">!</span>
+              <div><strong>Informasi jam operasional</strong><p>Pesanan yang tercatat di luar jam operasional akan dikonfirmasi pada saat jam operasional dibuka. Jam buka: Senin–Sabtu, {businessProfile.open_time.replace(':', '.')}–{businessProfile.close_time.replace(':', '.')} WIB. Minggu tutup.</p></div>
+            </div>
             <span className="panel-kicker">DETAIL PRODUK</span>
             <div className="checkout-product-heading">
               {mainImage ? (
@@ -1375,9 +1452,14 @@ function OrderPage() {
                       key={variant.id}
                       className={`checkout-motif-card${isSelected ? ' is-selected' : ''}`}
                       aria-pressed={isSelected}
-                      disabled={variant.stock_quantity < 1}
+                      disabled={variant.sizes?.length
+                        ? !variant.sizes.some((size) => size.is_active && size.stock_quantity > 0)
+                        : variant.stock_quantity < 1}
                       onClick={() => {
                         setSelectedVariantId(variant.id)
+                        const firstSize = variant.sizes?.find((size) => size.is_active && size.stock_quantity > 0)
+                        setSelectedSizeId(firstSize?.id ?? '')
+                        setRequestedSize('')
                         setQuantity('1')
                         setSubmitError(null)
                       }}
@@ -1404,7 +1486,9 @@ function OrderPage() {
                         <small className="best-seller-sold-count">Terjual {motifStat?.variant_total_sold.toLocaleString('id-ID')}</small>
                       )}
                       <small className="checkout-motif-card-stock">
-                        {variant.stock_quantity > 0 ? `Stok ${variant.stock_quantity}` : 'Stok habis'}
+                        {variant.sizes?.length
+                          ? `Stok ${variant.sizes.filter((size) => size.is_active).reduce((sum, size) => sum + size.stock_quantity, 0)}`
+                          : variant.stock_quantity > 0 ? `Stok ${variant.stock_quantity}` : 'Stok habis'}
                       </small>
                     </button>
                   )
@@ -1419,7 +1503,7 @@ function OrderPage() {
                 <input
                   type="number"
                   min="1"
-                  max={Math.min(99, selectedVariant?.stock_quantity ?? 1)}
+                  max={Math.min(99, Math.max(0, availableStock))}
                   step="1"
                   value={quantity}
                   onChange={(event) => setQuantity(event.target.value)}
@@ -1433,20 +1517,37 @@ function OrderPage() {
               </div>
             </div>
 
-            <label className="checkout-field">
-              <span>Ukuran yang diinginkan *</span>
-              <input
-                type="text"
-                value={requestedSize}
-                onChange={(event) => setRequestedSize(event.target.value)}
-                maxLength={150}
-                required
-                placeholder="2,1 x 1,1 meter"
-              />
-              <small className="checkout-field-help">
-                Tulis ukuran untuk produk ini. Jika mengikuti ukuran di katalog, tulis “Sesuai ukuran produk”.
-              </small>
-            </label>
+            {hasConfiguredSizes ? (
+              <div className="checkout-field">
+                <span>Pilih ukuran *</span>
+                <div className="checkout-size-grid" role="group" aria-label="Pilihan ukuran">
+                  {activeSizes.map((size) => {
+                    const available = size.stock_quantity > 0
+                    const selected = selectedSizeId === size.id
+                    return (
+                      <button
+                        key={size.id}
+                        type="button"
+                        className={`checkout-size-option${selected ? ' is-selected' : ''}${!available ? ' is-sold-out' : ''}`}
+                        aria-pressed={selected}
+                        disabled={!available}
+                        onClick={() => { setSelectedSizeId(size.id); setQuantity('1'); setSubmitError(null) }}
+                      >
+                        <strong>{size.size_label}</strong>
+                        <small>{available ? `Stok ${size.stock_quantity}` : 'Habis'}</small>
+                      </button>
+                    )
+                  })}
+                </div>
+                <small className="checkout-field-help">Ukuran yang tidak tersedia tetap ditampilkan dengan status Habis dan tidak dapat dipilih.</small>
+              </div>
+            ) : (
+              <label className="checkout-field">
+                <span>Ukuran produk *</span>
+                <input type="text" value={requestedSize} onChange={(event) => setRequestedSize(event.target.value)} maxLength={150} required placeholder="Contoh: 2,1 x 1,1 meter" />
+                <small className="checkout-field-help">Produk ini belum memiliki pilihan ukuran yang diatur admin. Isi ukuran sesuai informasi produk.</small>
+              </label>
+            )}
 
             {submitError && <div className="checkout-page-error" role="alert">{submitError}</div>}
           </div>
@@ -1459,7 +1560,7 @@ function OrderPage() {
             </div>
             <div className="checkout-status-row">
               <span>Ukuran</span>
-              <strong>{requestedSize.trim() || 'Belum diisi'}</strong>
+              <strong>{hasConfiguredSizes ? selectedSize?.size_label || 'Pilih ukuran' : requestedSize.trim() || 'Belum diisi'}</strong>
             </div>
             <div className="checkout-status-row">
               <span>Subtotal item</span>
@@ -1468,7 +1569,7 @@ function OrderPage() {
             <div className="checkout-notice">
               Ini belum membuat pesanan. Pilihan akan masuk ke keranjang; ongkos kirim dan pembayaran dikonfirmasi setelah Anda checkout.
             </div>
-            <button className="button button-primary checkout-submit" type="submit" disabled={!selectedVariant || !validQuantity || !requestedSize.trim()}>
+            <button className="button button-primary checkout-submit" type="submit" disabled={!selectedVariant || !validQuantity || (hasConfiguredSizes ? !selectedSize : !requestedSize.trim())}>
               Tambah ke Keranjang
             </button>
             <Link className="button button-secondary checkout-submit" to="/keranjang">Lihat Keranjang ({countCustomerCartItems()})</Link>
@@ -1666,15 +1767,27 @@ function CartPage() {
     const cartImageAlt = variant?.variant_image_path
       ? `${product?.name || 'Produk'} — ${variant.variant_name}`
       : mainImage?.alt_text || product?.name || 'Foto produk'
-    return { ...line, index, product, variant, mainImage, cartImageUrl, cartImageAlt }
+    const size = variant?.sizes?.find((item) => item.id === line.size_id && item.is_active) ?? null
+    return { ...line, index, product, variant, size, mainImage, cartImageUrl, cartImageAlt }
   })
 
-  const variantTotals = new Map<string, number>()
+  const inventoryTotals = new Map<string, number>()
   for (const line of displayLines) {
-    variantTotals.set(line.variant_id, (variantTotals.get(line.variant_id) ?? 0) + line.quantity)
+    const inventoryKey = line.size_id ? `size:${line.size_id}` : `variant:${line.variant_id}`
+    inventoryTotals.set(inventoryKey, (inventoryTotals.get(inventoryKey) ?? 0) + line.quantity)
   }
-  const stockProblem = displayLines.some((line) => line.variant && (variantTotals.get(line.variant_id) ?? 0) > line.variant.stock_quantity)
-  const unavailableItems = displayLines.some((line) => !line.product || !line.variant)
+  const stockProblem = displayLines.some((line) => {
+    if (!line.variant) return false
+    const inventoryKey = line.size_id ? `size:${line.size_id}` : `variant:${line.variant_id}`
+    const available = line.size_id ? (line.size?.stock_quantity ?? -1) : line.variant.stock_quantity
+    return available < 0 || (inventoryTotals.get(inventoryKey) ?? 0) > available
+  })
+  const unavailableItems = displayLines.some((line) =>
+    !line.product ||
+    !line.variant ||
+    (line.size_id && !line.size) ||
+    (!line.size_id && Boolean(line.variant?.sizes?.length)),
+  )
   const subtotal = displayLines.reduce((total, line) => total + (line.variant ? Number(line.variant.price) * line.quantity : 0), 0)
   const cartReady = lines.length > 0 && !loadingProducts && !loadError && !stockProblem && !unavailableItems
   const checkoutWhatsAppMessage = createdOrder
@@ -1694,16 +1807,30 @@ function CartPage() {
     if (!Number.isInteger(nextQuantity) || nextQuantity < 1 || nextQuantity > 99) return
     const target = displayLines[index]
     if (!target?.variant) return
-    const totalForVariant = variantTotals.get(target.variant_id) ?? 0
-    const quantityForOthers = totalForVariant - target.quantity
-    if (quantityForOthers + nextQuantity > target.variant.stock_quantity) {
-      setSubmitError(`Stok untuk ${target.product?.name || 'produk ini'} hanya ${target.variant.stock_quantity} unit. Jumlah di keranjang melebihi stok.`)
+    const inventoryKey = target.size_id ? `size:${target.size_id}` : `variant:${target.variant_id}`
+    const totalForInventory = inventoryTotals.get(inventoryKey) ?? 0
+    const quantityForOthers = totalForInventory - target.quantity
+    const available = target.size_id ? (target.size?.stock_quantity ?? 0) : target.variant.stock_quantity
+    if (quantityForOthers + nextQuantity > available) {
+      setSubmitError(`Stok untuk ${target.product?.name || 'produk ini'}${target.size ? ` ukuran ${target.size.size_label}` : ''} hanya ${available} unit. Jumlah di keranjang melebihi stok.`)
       return
     }
     commitCart(lines.map((line, lineIndex) => lineIndex === index ? { ...line, quantity: nextQuantity } : line))
   }
 
-  function removeLine(index: number) {
+  async function removeLine(index: number) {
+    const target = displayLines[index]
+    if (!target) return
+    const confirmed = await showAppConfirm({
+      title: 'Hapus produk dari keranjang?',
+      description: 'Apakah anda yakin ingin menghapus produk ini dari keranjang?',
+      details: [`${target.product?.name || 'Produk'} · ${target.variant?.variant_name || 'Varian'} · ${target.requested_size}`],
+      tone: 'danger',
+      icon: 'trash',
+      confirmLabel: 'Hapus',
+      cancelLabel: 'Batal',
+    })
+    if (!confirmed) return
     commitCart(lines.filter((_, lineIndex) => lineIndex !== index))
   }
 
@@ -1715,9 +1842,15 @@ function CartPage() {
       return
     }
 
-    const itemsByVariant = new Map<string, number>()
+    const itemsByVariantAndSize = new Map<string, { variant_id: string; size_id: string | null; quantity: number }>()
     for (const line of displayLines) {
-      itemsByVariant.set(line.variant_id, (itemsByVariant.get(line.variant_id) ?? 0) + line.quantity)
+      const key = `${line.variant_id}:${line.size_id || 'legacy'}`
+      const current = itemsByVariantAndSize.get(key)
+      itemsByVariantAndSize.set(key, {
+        variant_id: line.variant_id,
+        size_id: line.size_id ?? null,
+        quantity: (current?.quantity ?? 0) + line.quantity,
+      })
     }
     const itemNotes = displayLines.map((line) =>
       `- ${line.product?.name || 'Produk'} / ${line.variant?.variant_name || 'Varian'} (${line.quantity} unit): ukuran ${line.requested_size}`,
@@ -1735,7 +1868,7 @@ function CartPage() {
     setSubmitting(true)
     try {
       const result = await createOnlineOrder({
-        items: [...itemsByVariant.entries()].map(([variant_id, quantity]) => ({ variant_id, quantity })),
+        items: [...itemsByVariantAndSize.values()],
         customer_name: customerName.trim(),
         customer_phone: customerPhone.trim(),
         customer_address: customerAddress.trim(),
@@ -1836,6 +1969,10 @@ function CartPage() {
       ) : (
         <form className="checkout-form" onSubmit={handleCreateOrder}>
           <div className="checkout-form-fields information-panel order-panel cart-checkout-fields">
+            <div className="checkout-operating-notice" role="note">
+              <span className="checkout-operating-notice-icon" aria-hidden="true">!</span>
+              <div><strong>Informasi jam operasional</strong><p>Pesanan yang tercatat di luar jam operasional akan dikonfirmasi pada saat jam operasional dibuka. Jam buka: Senin–Sabtu, {businessProfile.open_time.replace(':', '.')}–{businessProfile.close_time.replace(':', '.')} WIB. Minggu tutup.</p></div>
+            </div>
             <div className="cart-items-heading">
               <div><span className="panel-kicker">PRODUK DIPILIH</span><h2>Isi keranjang ({lines.reduce((total, line) => total + line.quantity, 0)} unit)</h2></div>
               <Link className="button button-secondary" to="/katalog">+ Tambah produk lain</Link>
@@ -1851,7 +1988,7 @@ function CartPage() {
                   <div className="customer-cart-line-main">
                     <h3>{line.product?.name || 'Produk tidak tersedia'}</h3>
                     <p>{line.product?.category?.name || 'Koleksi Batik'} · {line.variant?.variant_name || 'Varian tidak tersedia'}</p>
-                    <p className="customer-cart-line-size">Ukuran yang diminta: <strong>{line.requested_size}</strong></p>
+                    <p className="customer-cart-line-size">Ukuran: <strong>{line.size?.size_label || line.requested_size}</strong>{line.size && <span className={line.size.stock_quantity > 0 ? 'customer-cart-size-available' : 'customer-cart-size-unavailable'}>{line.size.stock_quantity > 0 ? ` · Stok ${line.size.stock_quantity}` : ' · Habis'}</span>}</p>
                     <p className="customer-cart-line-price">{line.variant ? formatRupiah(Number(line.variant.price)) : 'Harga tidak tersedia'} / unit</p>
                     {line.product && !line.variant && <p className="customer-cart-line-error">Varian tidak tersedia lagi. Hapus item ini lalu pilih motif lain.</p>}
                   </div>

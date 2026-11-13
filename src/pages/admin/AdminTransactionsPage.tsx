@@ -39,6 +39,7 @@ type OrderItemRecord = {
   id: string
   product_name_snapshot: string
   variant_name_snapshot: string | null
+  size_name_snapshot: string | null
   sku_snapshot: string | null
   unit_price: number | string
   quantity: number
@@ -262,7 +263,7 @@ export default function AdminTransactionsPage() {
           .single(),
         supabase
           .from('order_items')
-          .select('id, product_name_snapshot, variant_name_snapshot, sku_snapshot, unit_price, quantity, line_total')
+          .select('id, product_name_snapshot, variant_name_snapshot, size_name_snapshot, sku_snapshot, unit_price, quantity, line_total')
           .eq('order_id', orderId)
           .order('created_at', { ascending: true }),
       ])
@@ -549,7 +550,7 @@ export default function AdminTransactionsPage() {
                 <tbody>
                   {receipt.items.map((item) => (
                     <tr key={item.id}>
-                      <td><strong>{item.product_name_snapshot}</strong><small>{item.variant_name_snapshot || 'Default'}{item.sku_snapshot ? ` · ${item.sku_snapshot}` : ''}</small></td>
+                      <td><strong>{item.product_name_snapshot}</strong><small>{item.variant_name_snapshot || 'Default'}{item.size_name_snapshot ? ` · Ukuran ${item.size_name_snapshot}` : ''}{item.sku_snapshot ? ` · ${item.sku_snapshot}` : ''}</small></td>
                       <td>{rupiah(item.unit_price)}</td>
                       <td>{item.quantity}</td>
                       <td>{rupiah(item.line_total)}</td>

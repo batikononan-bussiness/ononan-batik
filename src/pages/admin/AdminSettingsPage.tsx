@@ -142,10 +142,19 @@ export default function AdminSettingsPage() {
         if (settingsError) {
           setFeedback({ kind: 'error', text: `Pengaturan gagal dimuat: ${settingsError.message}` })
         } else if (saved?.setting_value && typeof saved.setting_value === 'object' && !Array.isArray(saved.setting_value)) {
-          setProfile({
+          const savedProfile = saved.setting_value as Partial<PublicBusinessProfile>
+          const nextProfile: PublicBusinessProfile = {
             ...DEFAULT_PUBLIC_BUSINESS_PROFILE,
-            ...(saved.setting_value as Partial<PublicBusinessProfile>),
-          })
+            ...savedProfile,
+          }
+          if (!savedProfile.open_time && typeof savedProfile.operating_hours === 'string') {
+            const hoursMatch = savedProfile.operating_hours.match(/(\d{1,2}[.:]\d{2})\s*[–-]\s*(\d{1,2}[.:]\d{2})/)
+            if (hoursMatch) {
+              nextProfile.open_time = hoursMatch[1].replace('.', ':').padStart(5, '0')
+              nextProfile.close_time = hoursMatch[2].replace('.', ':').padStart(5, '0')
+            }
+          }
+          setProfile(nextProfile)
         }
       } catch (error) {
         console.error('Gagal memuat halaman Pengaturan:', error)
@@ -162,7 +171,7 @@ export default function AdminSettingsPage() {
     return () => { active = false }
   }, [navigate])
 
-  function updateProfile(field: keyof PublicBusinessProfile, value: string) {
+  function updateProfile(field: Exclude<keyof PublicBusinessProfile, 'national_holidays_open'>, value: string) {
     setProfile((current) => ({ ...current, [field]: value }))
   }
 
@@ -175,7 +184,11 @@ export default function AdminSettingsPage() {
     const values: PublicBusinessProfile = {
       address: profile.address.trim(),
       google_maps_url: profile.google_maps_url.trim(),
-      operating_hours: profile.operating_hours.trim(),
+      operating_hours: `Senin–Sabtu, ${profile.open_time.replace(':', '.')}–${profile.close_time.replace(':', '.')} WIB`,
+      open_time: profile.open_time,
+      close_time: profile.close_time,
+      closed_day: 'Minggu',
+      national_holidays_open: true,
       instagram_handle: profile.instagram_handle.trim(),
       instagram_url: profile.instagram_url.trim(),
       facebook_name: profile.facebook_name.trim(),
@@ -207,6 +220,14 @@ export default function AdminSettingsPage() {
         return false
       }
     })()
+
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(values.open_time)
+      || !/^([01]\d|2[0-3]):[0-5]\d$/.test(values.close_time)
+      || values.open_time >= values.close_time) {
+      setFeedback({ kind: 'error', text: 'Jam buka dan jam tutup tidak valid. Jam tutup harus lebih akhir daripada jam buka.' })
+      setSavingSettings(false)
+      return
+    }
 
     if (!validPublicUrls) {
       setFeedback({ kind: 'error', text: 'Tautan media sosial harus berupa alamat URL lengkap yang dimulai dengan https:// atau http://.' })
@@ -430,9 +451,24 @@ const exportedAt =
                       <input type="url" value={profile.google_maps_url} onChange={(event) => updateProfile('google_maps_url', event.target.value)} placeholder="https://maps.app.goo.gl/..." />
                       <small className="admin-settings-field-help">Buka Google Maps, pilih Bagikan, lalu salin tautan lokasi Ononan Batik ke sini. Tautan ini akan dipakai pada kartu peta di halaman Profil pelanggan.</small>
                     </label>
-                    <label className="admin-settings-field full-width">Hari dan jam operasional
-                      <input value={profile.operating_hours} onChange={(event) => updateProfile('operating_hours', event.target.value)} maxLength={160} required />
+                    <div className="admin-settings-field full-width admin-operating-hours-settings">
+                      <span>Hari operasional</span>
+                      <div className="admin-operating-hours-days">
+                        <strong>Senin – Sabtu</strong>
+                        <span>Minggu: Tutup</span>
+                      </div>
+                      <small className="admin-settings-field-help">Toko tutup setiap hari Minggu. Pada hari libur nasional atau tanggal merah, toko tetap buka mengikuti jam operasional yang ditentukan.</small>
+                    </div>
+                    <label className="admin-settings-field">Jam buka
+                      <input type="time" value={profile.open_time} onChange={(event) => updateProfile('open_time', event.target.value)} required />
                     </label>
+                    <label className="admin-settings-field">Jam tutup
+                      <input type="time" value={profile.close_time} onChange={(event) => updateProfile('close_time', event.target.value)} required />
+                    </label>
+                    <div className="admin-settings-field full-width">
+                      <span>Informasi untuk pelanggan</span>
+                      <div className="admin-operating-hours-note">Pesanan yang tercatat di luar jam operasional akan dikonfirmasi pada saat jam operasional dibuka.</div>
+                    </div>
                     <label className="admin-settings-field">Nama Instagram
                       <input value={profile.instagram_handle} onChange={(event) => updateProfile('instagram_handle', event.target.value)} maxLength={100} />
                     </label>

@@ -149,6 +149,7 @@ export default function AdminDashboardPage() {
           pendingTodayResult,
           pendingYesterdayResult,
           variantResult,
+          sizeResult,
           paidOrdersResult,
         ] = await Promise.all([
           supabase
@@ -197,6 +198,10 @@ export default function AdminDashboardPage() {
             .eq('is_active', true),
 
           supabase
+            .from('product_variant_sizes')
+            .select('variant_id, stock_quantity, is_active'),
+
+          supabase
             .from('orders')
             .select('id')
             .eq('payment_status', 'paid')
@@ -213,6 +218,7 @@ export default function AdminDashboardPage() {
           pendingTodayResult.error,
           pendingYesterdayResult.error,
           variantResult.error,
+          sizeResult.error,
           paidOrdersResult.error,
         ].filter(Boolean)
 
@@ -220,7 +226,18 @@ export default function AdminDashboardPage() {
         // sekarang dan ledger pergerakan stok yang tercatat sejak tengah malam.
         let criticalVariantsAtStartOfDay: number | null = null
         const activeVariants = variantResult.data ?? []
-        if (!variantResult.error) {
+        const sizeTotals = new Map<string, number>()
+        const variantsWithSizeConfiguration = new Set<string>()
+        for (const size of sizeResult.data ?? []) {
+          variantsWithSizeConfiguration.add(size.variant_id)
+          if (!size.is_active) continue
+          sizeTotals.set(size.variant_id, (sizeTotals.get(size.variant_id) ?? 0) + Number(size.stock_quantity || 0))
+        }
+        const currentStockForVariant = (variant: (typeof activeVariants)[number]) =>
+          variantsWithSizeConfiguration.has(variant.id)
+            ? (sizeTotals.get(variant.id) ?? 0)
+            : Number(variant.stock_quantity || 0)
+        if (!variantResult.error && !sizeResult.error) {
           const variantsExistingAtDayStart = activeVariants.filter(
             (variant) => new Date(variant.created_at).getTime() < startOfDay.getTime(),
           )
@@ -250,7 +267,7 @@ export default function AdminDashboardPage() {
               }
 
               criticalVariantsAtStartOfDay = variantsExistingAtDayStart.filter((variant) => {
-                const stockAtDayStart = Number(variant.stock_quantity) - (movementTotals.get(variant.id) ?? 0)
+                const stockAtDayStart = currentStockForVariant(variant) - (movementTotals.get(variant.id) ?? 0)
                 return stockAtDayStart <= Number(variant.low_stock_threshold)
               }).length
             }
@@ -312,9 +329,7 @@ export default function AdminDashboardPage() {
         const yesterdayShippingSales = sumSalesColumn(yesterdaySalesResult.data, 'shipping_cost')
 
         const criticalVariants = activeVariants.filter(
-          (variant) =>
-            Number(variant.stock_quantity) <=
-            Number(variant.low_stock_threshold),
+          (variant) => currentStockForVariant(variant) <= Number(variant.low_stock_threshold),
         ).length
 
         setSummary({

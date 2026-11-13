@@ -15,6 +15,7 @@ type OrderItem = {
   order_id: string
   product_name_snapshot: string
   variant_name_snapshot: string | null
+  size_name_snapshot: string | null
   sku_snapshot: string | null
   unit_price: number | string
   quantity: number
@@ -112,7 +113,7 @@ export default function AdminOnlineOrdersPage() {
       const ids = rows.map((order) => order.id)
       const { data: itemRows, error: itemsError } = await supabase
         .from('order_items')
-        .select('id, order_id, product_name_snapshot, variant_name_snapshot, sku_snapshot, unit_price, quantity, line_total')
+        .select('id, order_id, product_name_snapshot, variant_name_snapshot, size_name_snapshot, sku_snapshot, unit_price, quantity, line_total')
         .in('order_id', ids)
         .order('created_at', { ascending: true })
       if (itemsError) throw itemsError
@@ -245,6 +246,7 @@ export default function AdminOnlineOrdersPage() {
         const itemText = order.items.flatMap((item) => [
           item.product_name_snapshot,
           item.variant_name_snapshot ?? '',
+          item.size_name_snapshot ? `Ukuran ${item.size_name_snapshot}` : '',
           item.sku_snapshot ?? '',
         ]).join(' ')
         const searchableText = [
@@ -325,7 +327,7 @@ export default function AdminOnlineOrdersPage() {
                     <div><span>Pelanggan</span><strong>{order.customer_name}</strong></div>
                     <div><span>WhatsApp</span><strong>{order.customer_phone || '—'}</strong></div>
                     {order.stock_reserved_until && !order.stock_released_at && order.payment_status !== 'paid' && (
-                      <div><span>Batas reservasi stok (24 jam)</span><strong>{dateLabel(order.stock_reserved_until)}</strong></div>
+                      <div><span>Batas reservasi stok</span><strong>{dateLabel(order.stock_reserved_until)}</strong></div>
                     )}
                     {order.stock_released_at && <div><span>Status stok</span><strong>Stok sudah dikembalikan</strong></div>}
                     <div className="aonline-address"><span>Alamat</span><strong>{order.customer_address || '—'}</strong></div>
@@ -333,7 +335,7 @@ export default function AdminOnlineOrdersPage() {
                   </div>
 
                   <div className="aonline-items">
-                    {order.items.map((item) => <div className="aonline-item" key={item.id}><div><strong>{item.product_name_snapshot}</strong><small>{item.variant_name_snapshot || 'Default'}{item.sku_snapshot ? ` · ${item.sku_snapshot}` : ''} · {item.quantity} unit × {rupiah(item.unit_price)}</small></div><strong>{rupiah(item.line_total)}</strong></div>)}
+                    {order.items.map((item) => <div className="aonline-item" key={item.id}><div><strong>{item.product_name_snapshot}</strong><small>{item.variant_name_snapshot || 'Default'}{item.size_name_snapshot ? ` · Ukuran ${item.size_name_snapshot}` : ''}{item.sku_snapshot ? ` · ${item.sku_snapshot}` : ''} · {item.quantity} unit × {rupiah(item.unit_price)}</small></div><strong>{rupiah(item.line_total)}</strong></div>)}
                   </div>
 
                   <div className="aonline-totals">
@@ -377,7 +379,7 @@ export default function AdminOnlineOrdersPage() {
                         <div className="full"><span>Alamat pengiriman</span><strong>{order.customer_address || '—'}</strong></div>
                       </div>
                       <table className="aonline-print-items"><thead><tr><th>Produk</th><th>Harga</th><th>Jumlah</th><th>Subtotal</th></tr></thead>
-                        <tbody>{order.items.map((item) => <tr key={item.id}><td><strong>{item.product_name_snapshot}</strong><small>{item.variant_name_snapshot || 'Default'}{item.sku_snapshot ? ` · ${item.sku_snapshot}` : ''}</small></td><td>{rupiah(item.unit_price)}</td><td>{item.quantity}</td><td>{rupiah(item.line_total)}</td></tr>)}</tbody>
+                        <tbody>{order.items.map((item) => <tr key={item.id}><td><strong>{item.product_name_snapshot}</strong><small>{item.variant_name_snapshot || 'Default'}{item.size_name_snapshot ? ` · Ukuran ${item.size_name_snapshot}` : ''}{item.sku_snapshot ? ` · ${item.sku_snapshot}` : ''}</small></td><td>{rupiah(item.unit_price)}</td><td>{item.quantity}</td><td>{rupiah(item.line_total)}</td></tr>)}</tbody>
                       </table>
                       <div className="aonline-print-totals">
                         <div><span>Subtotal produk</span><strong>{rupiah(order.subtotal)}</strong></div>

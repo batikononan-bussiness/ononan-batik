@@ -1,5 +1,6 @@
 
-import { getProductImageUrl } from '../../lib/catalog'
+import { getProductImageUrl, type CatalogSize } from '../../lib/catalog'
+import AdminVariantSizes from './AdminVariantSizes'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
@@ -30,8 +31,28 @@ type ProductVariant = {
   low_stock_threshold: number
   is_active: boolean
   variant_image_path: string | null
+  sizes: CatalogSize[]
 }
 
+
+type ProductSizeTemplate = {
+  id: string
+  product_id: string
+  size_label: string
+  sort_order: number
+  is_active: boolean
+}
+
+type ProductVariantSizeRow = {
+  id: string
+  variant_id: string
+  size_label: string
+  stock_quantity: number
+  low_stock_threshold: number
+  is_active: boolean
+  is_template_size: boolean
+  sort_order: number
+}
 
 type ProductImage = {
   id: string
@@ -53,13 +74,15 @@ type Product = {
   best_seller_motif_badge_count: number
   images: ProductImage[]
   variants: ProductVariant[]
+  sizeTemplates: ProductSizeTemplate[]
 }
 
 type StockMovement = {
   id: string
   product_name_snapshot: string
   variant_name_snapshot: string | null
-  movement_type: 'restock' | 'sale' | 'cancellation_return' | 'adjustment'
+  size_name_snapshot: string | null
+  movement_type: 'restock' | 'sale' | 'online_reservation' | 'cancellation_return' | 'adjustment'
   quantity_change: number
   note: string | null
   created_at: string
@@ -113,6 +136,177 @@ function formatRupiah(value: number) {
   }).format(value)
 }
 
+function appendUniqueSizeLabel(current: string[], rawLabel: string): { next: string[] | null; error: string | null } {
+  const label = rawLabel.trim()
+  if (!label) return { next: null, error: 'Tulis satu ukuran terlebih dahulu.' }
+  if (label.length > 40) return { next: null, error: 'Nama ukuran maksimal 40 karakter.' }
+  if (current.length >= 30) return { next: null, error: 'Maksimal 30 ukuran untuk satu produk.' }
+  if (current.some((item) => item.toLocaleLowerCase('id-ID') === label.toLocaleLowerCase('id-ID'))) {
+    return { next: null, error: `Ukuran "${label}" sudah ada.` }
+  }
+  return { next: [...current, label], error: null }
+}
+
+/**
+ * Simpan ukuran standar melalui tabel yang sudah tersedia pada migrasi 01/02.
+ * Tidak bergantung pada RPC SQL 03, sehingga perubahan tetap bisa tersimpan
+ * walaupun fungsi RPC belum masuk ke schema cache Supabase.
+ */
+async function saveProductSizeTemplatesDirect(productId: string, rawLabels: string[]) {
+  const labels = rawLabels.map((label) => label.trim()).filter(Boolean)
+  const normalizedLabels = labels.map((label) => label.toLocaleLowerCase('id-ID'))
+  if (new Set(normalizedLabels).size !== normalizedLabels.length) {
+    throw new Error('Ada nama ukuran yang sama. Hapus ukuran duplikat sebelum menyimpan.')
+  }
+  if (labels.length > 30) throw new Error('Maksimal 30 ukuran standar untuk satu produk.')
+
+  const [templatesResult, variantsResult] = await Promise.all([
+    supabase
+      .from('product_size_templates')
+      .select('id, product_id, size_label, sort_order, is_active')
+      .eq('product_id', productId),
+    supabase
+      .from('product_variants')
+      .select('id, low_stock_threshold')
+      .eq('product_id', productId),
+  ])
+
+  if (templatesResult.error) {
+    throw new Error(`Daftar ukuran standar gagal dibaca: ${templatesResult.error.message}`)
+  }
+  if (variantsResult.error) {
+    throw new Error(`Daftar motif gagal dibaca: ${variantsResult.error.message}`)
+  }
+
+  const currentTemplates = (templatesResult.data ?? []) as ProductSizeTemplate[]
+  const variants = (variantsResult.data ?? []) as Array<{ id: string; low_stock_threshold: number }>
+  const variantIds = variants.map((variant) => variant.id)
+
+  let currentVariantSizes: ProductVariantSizeRow[] = []
+  if (variantIds.length > 0) {
+    const { data, error } = await supabase
+      .from('product_variant_sizes')
+      .select('id, variant_id, size_label, stock_quantity, low_stock_threshold, is_active, is_template_size, sort_order')
+      .in('variant_id', variantIds)
+    if (error) throw new Error(`Stok ukuran motif gagal dibaca: ${error.message}`)
+    currentVariantSizes = (data ?? []) as ProductVariantSizeRow[]
+  }
+
+  const wanted = new Set(normalizedLabels)
+  const removedTemplateLabels = currentTemplates
+    .filter((template) => template.is_active && !wanted.has(template.size_label.trim().toLocaleLowerCase('id-ID')))
+    .map((template) => template.size_label.trim().toLocaleLowerCase('id-ID'))
+  const removedSet = new Set(removedTemplateLabels)
+  const sizesBlockingRemoval = currentVariantSizes.filter((size) =>
+    size.is_template_size
+    && removedSet.has(size.size_label.trim().toLocaleLowerCase('id-ID'))
+    && Number(size.stock_quantity) > 0,
+  )
+  if (sizesBlockingRemoval.length > 0) {
+    const blockingNames = [...new Set(sizesBlockingRemoval.map((size) => size.size_label))].join(', ')
+    throw new Error(`Ukuran ${blockingNames} masih memiliki stok. Kosongkan stok pada semua motif sebelum menghapus ukuran standar.`)
+  }
+
+  // Simpan template produk; baris lama diaktifkan kembali, bukan dibuat duplikat.
+  for (let index = 0; index < labels.length; index += 1) {
+    const label = labels[index]
+    const existing = currentTemplates.find((template) =>
+      template.size_label.trim().toLocaleLowerCase('id-ID') === label.toLocaleLowerCase('id-ID'),
+    )
+
+    if (existing) {
+      const { data, error } = await supabase
+        .from('product_size_templates')
+        .update({ size_label: label, sort_order: index, is_active: true, updated_at: new Date().toISOString() })
+        .eq('id', existing.id)
+        .select('id')
+        .maybeSingle()
+      if (error || !data) throw new Error(`Ukuran standar ${label} gagal diperbarui: ${error?.message || 'Tidak ada baris yang berubah.'}`)
+    } else {
+      const { data, error } = await supabase
+        .from('product_size_templates')
+        .insert({ product_id: productId, size_label: label, sort_order: index, is_active: true })
+        .select('id')
+        .single()
+      if (error || !data) throw new Error(`Ukuran standar ${label} gagal ditambahkan: ${error?.message || 'ID ukuran tidak diterima.'}`)
+      currentTemplates.push({ id: data.id, product_id: productId, size_label: label, sort_order: index, is_active: true })
+    }
+  }
+
+  // Terapkan ukuran standar ke semua motif. Stok yang sudah ada tidak disentuh.
+  const pendingSizeInserts: Array<{
+    variant_id: string
+    size_label: string
+    stock_quantity: number
+    low_stock_threshold: number
+    is_active: boolean
+    is_template_size: boolean
+    sort_order: number
+  }> = []
+
+  for (const variant of variants) {
+    for (let index = 0; index < labels.length; index += 1) {
+      const label = labels[index]
+      const existingSize = currentVariantSizes.find((size) =>
+        size.variant_id === variant.id
+        && size.size_label.trim().toLocaleLowerCase('id-ID') === label.toLocaleLowerCase('id-ID'),
+      )
+
+      if (existingSize) {
+        const { data, error } = await supabase
+          .from('product_variant_sizes')
+          .update({ size_label: label, is_active: true, is_template_size: true, sort_order: index, updated_at: new Date().toISOString() })
+          .eq('id', existingSize.id)
+          .select('id')
+          .maybeSingle()
+        if (error || !data) throw new Error(`Ukuran ${label} pada salah satu motif gagal disinkronkan: ${error?.message || 'Tidak ada baris yang berubah.'}`)
+      } else {
+        pendingSizeInserts.push({
+          variant_id: variant.id,
+          size_label: label,
+          stock_quantity: 0,
+          low_stock_threshold: Number(variant.low_stock_threshold) || 0,
+          is_active: true,
+          is_template_size: true,
+          sort_order: index,
+        })
+      }
+    }
+  }
+
+  if (pendingSizeInserts.length > 0) {
+    const { error } = await supabase.from('product_variant_sizes').insert(pendingSizeInserts)
+    if (error) throw new Error(`Ukuran standar berhasil dicatat, tetapi penyiapan stok pada motif gagal: ${error.message}`)
+  }
+
+  // Ukuran yang dikeluarkan dari standar dinonaktifkan jika stoknya 0.
+  // Baris stok tidak dihapus agar riwayat dan identitas ukuran tetap aman.
+  const rowsToDeactivate = currentVariantSizes.filter((size) =>
+    size.is_template_size
+    && removedSet.has(size.size_label.trim().toLocaleLowerCase('id-ID'))
+    && Number(size.stock_quantity) === 0
+    && size.is_active,
+  )
+  if (rowsToDeactivate.length > 0) {
+    const { error } = await supabase
+      .from('product_variant_sizes')
+      .update({ is_active: false, updated_at: new Date().toISOString() })
+      .in('id', rowsToDeactivate.map((size) => size.id))
+    if (error) throw new Error(`Ukuran lama gagal dinonaktifkan: ${error.message}`)
+  }
+
+  const templateRowsToDeactivate = currentTemplates.filter((template) =>
+    template.is_active && !wanted.has(template.size_label.trim().toLocaleLowerCase('id-ID')),
+  )
+  if (templateRowsToDeactivate.length > 0) {
+    const { error } = await supabase
+      .from('product_size_templates')
+      .update({ is_active: false, updated_at: new Date().toISOString() })
+      .in('id', templateRowsToDeactivate.map((template) => template.id))
+    if (error) throw new Error(`Ukuran standar lama gagal dinonaktifkan: ${error.message}`)
+  }
+}
+
 export default function AdminProductsStockPage() {
   const navigate = useNavigate()
 
@@ -135,6 +329,8 @@ const [editProductName, setEditProductName] = useState('')
 const [editCategoryId, setEditCategoryId] = useState('')
 const [editDescription, setEditDescription] = useState('')
 const [editProductBestSellerMotifCount, setEditProductBestSellerMotifCount] = useState('1')
+const [editProductSizes, setEditProductSizes] = useState<string[]>([])
+const [editProductSizeDraft, setEditProductSizeDraft] = useState('')
 const [editProductActive, setEditProductActive] = useState(true)
 const [savingProductEdit, setSavingProductEdit] = useState(false)
 
@@ -172,6 +368,8 @@ const [historyError, setHistoryError] = useState('')
   const [price, setPrice] = useState('')
   const [initialStock, setInitialStock] = useState('0')
   const [minimumStock, setMinimumStock] = useState('5')
+  const [newProductSizes, setNewProductSizes] = useState<string[]>([])
+  const [newProductSizeDraft, setNewProductSizeDraft] = useState('')
   const [savingProduct, setSavingProduct] = useState(false)
 
   const [restockTarget, setRestockTarget] =
@@ -217,7 +415,7 @@ const [historyError, setHistoryError] = useState('')
           return
         }
 
-        const [categoryResult,productResult,variantResult,imageResult,
+        const [categoryResult,productResult,variantResult,imageResult,sizeResult,templateResult,
         ] = await Promise.all([
             supabase
               .from('categories')
@@ -246,6 +444,17 @@ const [historyError, setHistoryError] = useState('')
                 'id, product_id, storage_path, alt_text, is_primary, sort_order',
             )
             .order('sort_order'),
+
+            supabase
+              .from('product_variant_sizes')
+              .select('id, variant_id, size_label, stock_quantity, low_stock_threshold, is_active, is_template_size, sort_order')
+              .order('sort_order')
+              .order('created_at'),
+
+            supabase
+              .from('product_size_templates')
+              .select('id, product_id, size_label, sort_order, is_active')
+              .order('sort_order'),
           ])
 
         if (cancelled) return
@@ -254,7 +463,9 @@ const [historyError, setHistoryError] = useState('')
         categoryResult.error ||
         productResult.error ||
         variantResult.error ||
-        imageResult.error
+        imageResult.error ||
+        sizeResult.error ||
+        templateResult.error
 
         if (queryError) {
           setPageError(
@@ -263,12 +474,14 @@ const [historyError, setHistoryError] = useState('')
           return
         }
 
+        const allSizes = (sizeResult.data ?? []) as (CatalogSize & { variant_id: string })[]
+        const allTemplates = (templateResult.data ?? []) as ProductSizeTemplate[]
         const allVariants =
           (variantResult.data ?? []) as ProductVariant[]
 
         const allProducts = (productResult.data ?? []) as Omit<
             Product,
-            'variants' | 'images'
+            'variants' | 'images' | 'sizeTemplates'
             >[]
 
         setCategories((categoryResult.data ?? []) as Category[])
@@ -278,10 +491,14 @@ const [historyError, setHistoryError] = useState('')
     ...product,
     variants: allVariants.filter(
       (variant) => variant.product_id === product.id,
-    ),
+    ).map((variant) => ({
+      ...variant,
+      sizes: allSizes.filter((size) => size.variant_id === variant.id),
+    })),
     images: allImages.filter(
       (image) => image.product_id === product.id,
     ),
+    sizeTemplates: allTemplates.filter((template) => template.product_id === product.id),
   })),
 )
         
@@ -291,7 +508,7 @@ const {
 } = await supabase
   .from('stock_movements')
   .select(
-    'id, product_name_snapshot, variant_name_snapshot, movement_type, quantity_change, note, created_at',
+    'id, product_name_snapshot, variant_name_snapshot, size_name_snapshot, movement_type, quantity_change, note, created_at',
   )
   .order('created_at', { ascending: false })
   .limit(50)
@@ -358,6 +575,28 @@ if (movementError) {
     }
   }
 
+  function handleAddNewProductSize() {
+    const result = appendUniqueSizeLabel(newProductSizes, newProductSizeDraft)
+    if (result.error || !result.next) {
+      setPageError(result.error || 'Ukuran belum dapat ditambahkan.')
+      return
+    }
+    setNewProductSizes(result.next)
+    setNewProductSizeDraft('')
+    setPageError('')
+  }
+
+  function handleAddEditProductSize() {
+    const result = appendUniqueSizeLabel(editProductSizes, editProductSizeDraft)
+    if (result.error || !result.next) {
+      setPageError(result.error || 'Ukuran belum dapat ditambahkan.')
+      return
+    }
+    setEditProductSizes(result.next)
+    setEditProductSizeDraft('')
+    setPageError('')
+  }
+
   async function handleAddProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setMessage('')
@@ -367,6 +606,7 @@ if (movementError) {
     const stock = Number(initialStock)
     const threshold = Number(minimumStock)
     const bestSellerMotifCount = Number(newProductBestSellerMotifCount)
+    const sizeLabels = newProductSizes
     const name = productName.trim()
     const variant = variantName.trim() || 'Default'
 
@@ -381,11 +621,12 @@ if (movementError) {
       !Number.isInteger(threshold) ||
       threshold < 0 ||
       !Number.isInteger(bestSellerMotifCount) ||
+      sizeLabels.length > 30 ||
       bestSellerMotifCount < 1 ||
       bestSellerMotifCount > 10
     ) {
       setPageError(
-        'Periksa nama produk, harga, stok awal, batas minimum stok, dan jumlah label Best Seller (1–10).',
+        'Periksa nama produk, harga, stok awal, batas minimum stok, maksimal 30 ukuran, dan jumlah label Best Seller (1–10).',
       )
       return
     }
@@ -437,6 +678,22 @@ if (movementError) {
         return
       }
 
+      if (sizeLabels.length > 0) {
+        const { error: templateError } = await supabase.from('product_size_templates').insert(
+          sizeLabels.map((size_label, index) => ({
+            product_id: newProduct.id,
+            size_label,
+            sort_order: index,
+            is_active: true,
+          })),
+        )
+        if (templateError) {
+          await supabase.from('products').delete().eq('id', newProduct.id)
+          setPageError(`Ukuran standar produk belum dapat disimpan: ${templateError.message}`)
+          return
+        }
+      }
+
       const { data: newVariant, error: variantError } = await supabase
         .from('product_variants')
         .insert({
@@ -464,7 +721,26 @@ if (movementError) {
         return
       }
 
-      if (stock > 0) {
+      if (sizeLabels.length > 0) {
+        const { error: sizesError } = await supabase.from('product_variant_sizes').insert(
+          sizeLabels.map((size_label, index) => ({
+            variant_id: newVariant.id,
+            size_label,
+            stock_quantity: 0,
+            low_stock_threshold: threshold,
+            is_active: true,
+            is_template_size: true,
+            sort_order: index,
+          })),
+        )
+        if (sizesError) {
+          await supabase.from('products').delete().eq('id', newProduct.id)
+          setPageError(`Produk dibatalkan karena pilihan ukuran belum dapat disiapkan: ${sizesError.message}. Periksa migrasi ukuran standar, lalu coba lagi.`)
+          return
+        }
+      }
+
+      if (sizeLabels.length === 0 && stock > 0) {
         const { error: stockError } = await supabase.rpc(
           'restock_variant',
           {
@@ -492,6 +768,8 @@ if (movementError) {
       setPrice('')
       setInitialStock('0')
       setMinimumStock('5')
+      setNewProductSizes([])
+      setNewProductSizeDraft('')
 
       setMessage(`Produk "${name}" berhasil ditambahkan.`)
       setReloadKey((key) => key + 1)
@@ -666,6 +944,20 @@ async function handlePhotoUpload(
     setEditCategoryId(product.category_id || '')
     setEditDescription(product.description || '')
     setEditProductBestSellerMotifCount(String(product.best_seller_motif_badge_count ?? 1))
+    const activeTemplateLabels = product.sizeTemplates
+      .filter((size) => size.is_active)
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((size) => size.size_label)
+    const fallbackTemplateLabels = product.variants
+      .flatMap((variant) => variant.sizes ?? [])
+      .filter((size) => size.is_active && size.is_template_size)
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+      .map((size) => size.size_label)
+    const initialTemplateLabels = activeTemplateLabels.length > 0
+      ? activeTemplateLabels
+      : [...new Set(fallbackTemplateLabels)]
+    setEditProductSizes(initialTemplateLabels)
+    setEditProductSizeDraft('')
     setEditProductActive(product.is_active)
     setEditingVariant(null)
     setAddVariantTarget(null)
@@ -722,12 +1014,17 @@ async function handlePhotoUpload(
     const name = editProductName.trim()
     const slug = slugify(name)
     const bestSellerMotifCount = Number(editProductBestSellerMotifCount)
+    const sizeLabels = editProductSizes
     if (!name || !slug) {
       setPageError('Nama produk wajib diisi dengan benar.')
       return
     }
     if (!Number.isInteger(bestSellerMotifCount) || bestSellerMotifCount < 1 || bestSellerMotifCount > 10) {
       setPageError('Jumlah label motif Best Seller harus berupa bilangan bulat dari 1 sampai 10.')
+      return
+    }
+    if (sizeLabels.length > 30) {
+      setPageError('Maksimal 30 ukuran standar untuk satu produk.')
       return
     }
 
@@ -757,7 +1054,16 @@ async function handlePhotoUpload(
         return
       }
 
-      setMessage(`Produk "${name}" berhasil diperbarui.`)
+      try {
+        await saveProductSizeTemplatesDirect(editingProduct.id, sizeLabels)
+      } catch (sizeSaveError) {
+        const reason = sizeSaveError instanceof Error ? sizeSaveError.message : 'Kesalahan penyimpanan ukuran tidak diketahui.'
+        setPageError(`Detail produk berhasil disimpan, tetapi ukuran standar belum selesai disinkronkan: ${reason}`)
+        setReloadKey((key) => key + 1)
+        return
+      }
+
+      setMessage(`Produk "${name}" dan ${sizeLabels.length} ukuran standar berhasil disimpan untuk semua motif.`)
       setEditingProduct(null)
       setReloadKey((key) => key + 1)
     } catch (error) {
@@ -901,7 +1207,7 @@ async function handlePhotoUpload(
       !Number.isInteger(threshold) ||
       threshold < 0
     ) {
-      setPageError('Periksa nama varian, harga, dan batas minimum stok.')
+      setPageError('Periksa nama motif, harga, dan batas minimum stok.')
       return
     }
 
@@ -941,6 +1247,28 @@ async function handlePhotoUpload(
         return
       }
       createdVariantId = newVariant.id
+
+      const inheritedSizes = (addVariantTarget.sizeTemplates ?? []).filter((size) => size.is_active)
+      if (inheritedSizes.length > 0) {
+        const { error: sizesError } = await supabase.from('product_variant_sizes').insert(
+          inheritedSizes.map((size) => ({
+            variant_id: newVariant.id,
+            size_label: size.size_label,
+            stock_quantity: 0,
+            low_stock_threshold: threshold,
+            is_active: true,
+            is_template_size: true,
+            sort_order: size.sort_order,
+          })),
+        )
+        if (sizesError) {
+          await supabase.from('product_variants').delete().eq('id', newVariant.id)
+          setPageError(`Motif dibatalkan karena ukuran standar belum dapat disiapkan: ${sizesError.message}. Periksa migrasi ukuran standar, lalu coba lagi.`)
+          setAddVariantTarget(null)
+          setReloadKey((key) => key + 1)
+          return
+        }
+      }
 
       if (newVariantImageFile) {
         const uploaded = await uploadVariantImage(
@@ -1098,22 +1426,26 @@ async function handlePhotoUpload(
 
   // Peringatan dihitung dari stok saat ini dan batas minimum per varian.
   // Hanya produk dan varian aktif yang ditampilkan.
+  const getVariantAvailableStock = (variant: ProductVariant) => {
+    const allSizes = variant.sizes ?? []
+    return allSizes.length > 0
+      ? allSizes.filter((size) => size.is_active).reduce((total, size) => total + Number(size.stock_quantity || 0), 0)
+      : Number(variant.stock_quantity || 0)
+  }
+
   const stockAlerts = products
     .filter((product) => product.is_active)
     .flatMap((product) =>
       product.variants
-        .filter(
-          (variant) =>
-            variant.is_active &&
-            Number(variant.stock_quantity) <= Number(variant.low_stock_threshold),
-        )
+        .filter((variant) => variant.is_active)
         .map((variant) => ({
           productName: product.name,
           variantName: variant.variant_name,
           sku: variant.sku,
-          stock: Number(variant.stock_quantity),
+          stock: getVariantAvailableStock(variant),
           threshold: Number(variant.low_stock_threshold),
-        })),
+        }))
+        .filter((variant) => variant.stock <= variant.threshold),
     )
     .sort((a, b) => a.stock - b.stock || a.productName.localeCompare(b.productName, 'id'))
 
@@ -1248,6 +1580,7 @@ async function handlePhotoUpload(
                     const labels = {
                       restock: 'Restock',
                       sale: 'Penjualan',
+                      online_reservation: 'Reservasi online',
                       cancellation_return: 'Pengembalian',
                       adjustment: 'Penyesuaian',
                     }
@@ -1260,7 +1593,7 @@ async function handlePhotoUpload(
                         <td>
                           <strong>{movement.product_name_snapshot}</strong>
                           <small>
-                            {movement.variant_name_snapshot || 'Default'}
+                            {movement.variant_name_snapshot || 'Default'}{movement.size_name_snapshot ? ` · Ukuran ${movement.size_name_snapshot}` : ''}
                           </small>
                         </td>
                         <td>{labels[movement.movement_type]}</td>
@@ -1325,8 +1658,7 @@ async function handlePhotoUpload(
           <p className="admin-eyebrow">KATALOG</p>
           <h2>Tambah produk</h2>
           <p className="admin-section-description">
-            Form ini membuat produk beserta satu varian awal. Foto, varian tambahan,
-            perubahan harga, dan pengaturan produk tersedia pada daftar produk di bawah.
+            Saat membuat produk, isi bagian Ukuran Standar Produk di bawah untuk menetapkan ukuran yang dipakai semua motif. Produk yang sudah ada bisa diubah melalui tombol Edit Produk. Stok tetap berbeda untuk setiap ukuran pada setiap motif.
           </p>
 
           <form className="admin-product-form" onSubmit={handleAddProduct}>
@@ -1390,7 +1722,7 @@ async function handlePhotoUpload(
             </label>
 
             <label className="admin-field">
-              <span>Stok awal</span>
+              <span>Stok awal motif (jika tanpa pilihan ukuran)</span>
               <input
                 type="number"
                 min="0"
@@ -1398,8 +1730,49 @@ async function handlePhotoUpload(
                 value={initialStock}
                 onChange={(event) => setInitialStock(event.target.value)}
                 required
+                disabled={newProductSizes.length > 0}
               />
+              <small>Isi stok di sini hanya bila produk tidak menggunakan pilihan ukuran.</small>
             </label>
+            <div className="admin-product-size-template-editor admin-field-full">
+              <div className="admin-product-size-template-editor-copy">
+                <strong>Ukuran standar produk</strong>
+                <p>Tambahkan ukuran satu per satu. Semua motif pada produk ini akan mendapat daftar ukuran yang sama, sedangkan stok tiap ukuran tetap diatur terpisah pada masing-masing motif.</p>
+              </div>
+              <div className="admin-size-template-controls">
+                <div className="admin-size-template-add-row">
+                  <label className="admin-field">
+                    <span>Nama ukuran</span>
+                    <input
+                      value={newProductSizeDraft}
+                      onChange={(event) => setNewProductSizeDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault()
+                          handleAddNewProductSize()
+                        }
+                      }}
+                      placeholder="Misalnya: M atau 2,1 meter"
+                      maxLength={40}
+                    />
+                  </label>
+                  <button className="admin-size-template-add-button" type="button" onClick={handleAddNewProductSize}>
+                    <span aria-hidden="true">+</span> Tambah ukuran
+                  </button>
+                </div>
+                <div className="admin-size-template-chip-list" aria-live="polite">
+                  {newProductSizes.length > 0 ? newProductSizes.map((size) => (
+                    <span className="admin-size-template-chip" key={size}>
+                      <strong>{size}</strong>
+                      <button type="button" onClick={() => setNewProductSizes((current) => current.filter((item) => item !== size))} aria-label={`Hapus ukuran ${size}`} title={`Hapus ${size}`}>×</button>
+                    </span>
+                  )) : (
+                    <small>Belum ada ukuran standar. Tambahkan ukuran satu per satu menggunakan tombol di atas.</small>
+                  )}
+                </div>
+                <small>Ukuran yang ditambahkan akan dibuat pada semua motif dengan stok awal 0. Kamu bisa menambahkan ukuran khusus pada motif tertentu nanti.</small>
+              </div>
+            </div>
 
             <label className="admin-field">
               <span>Batas minimum stok</span>
@@ -1524,6 +1897,12 @@ async function handlePhotoUpload(
                           {product.description || 'Belum ada deskripsi'}
                         </p>
                         <small>Kuota label BEST SELLER: {product.best_seller_motif_badge_count ?? 1} motif</small>
+                        {product.sizeTemplates.length > 0 && (
+                          <div className="admin-product-size-template-summary">
+                            <span>Ukuran standar produk</span>
+                            <div>{product.sizeTemplates.filter((size) => size.is_active).map((size) => <span key={size.id}>{size.size_label}</span>)}</div>
+                          </div>
+                        )}
                       </div>
 
                       <div className="admin-inventory-heading-actions">
@@ -1582,6 +1961,45 @@ async function handlePhotoUpload(
                               ))}
                           </select>
                         </label>
+                        <div className="admin-product-size-template-editor admin-field-full">
+                          <div className="admin-product-size-template-editor-copy">
+                            <strong>Ukuran standar produk</strong>
+                            <p>Tambahkan atau hapus ukuran satu per satu. Perubahan ini diterapkan ke semua motif pada produk, tetapi stok setiap ukuran tetap terpisah pada masing-masing motif.</p>
+                          </div>
+                          <div className="admin-size-template-controls">
+                            <div className="admin-size-template-add-row">
+                              <label className="admin-field">
+                                <span>Nama ukuran</span>
+                                <input
+                                  value={editProductSizeDraft}
+                                  onChange={(event) => setEditProductSizeDraft(event.target.value)}
+                                  onKeyDown={(event) => {
+                                    if (event.key === 'Enter') {
+                                      event.preventDefault()
+                                      handleAddEditProductSize()
+                                    }
+                                  }}
+                                  placeholder="Misalnya: M atau 2,1 meter"
+                                  maxLength={40}
+                                />
+                              </label>
+                              <button className="admin-size-template-add-button" type="button" onClick={handleAddEditProductSize}>
+                                <span aria-hidden="true">+</span> Tambah ukuran
+                              </button>
+                            </div>
+                            <div className="admin-size-template-chip-list" aria-live="polite">
+                              {editProductSizes.length > 0 ? editProductSizes.map((size) => (
+                                <span className="admin-size-template-chip" key={size}>
+                                  <strong>{size}</strong>
+                                  <button type="button" onClick={() => setEditProductSizes((current) => current.filter((item) => item !== size))} aria-label={`Hapus ukuran ${size}`} title={`Hapus ${size}`}>×</button>
+                                </span>
+                              )) : (
+                                <small>Belum ada ukuran standar. Tambahkan ukuran menggunakan tombol di atas.</small>
+                              )}
+                            </div>
+                            <small>Ukuran baru akan otomatis dibuat pada semua motif dengan stok 0. Ukuran yang dihapus hanya bisa dinonaktifkan bila stoknya sudah 0.</small>
+                          </div>
+                        </div>
                         <label className="admin-field admin-field-full">
                           <span>Deskripsi produk</span>
                           <textarea
@@ -1754,9 +2172,17 @@ async function handlePhotoUpload(
                         onSubmit={handleAddVariant}
                       >
                         <h4>Tambah varian — {product.name}</h4>
-                        <p className="admin-empty-note">
-                          Varian baru dibuat dengan stok 0. Gunakan tombol Restock untuk mencatat stok masuk agar riwayat stok tetap tercatat.
-                        </p>
+                        <div className="admin-size-template-note">
+                          <strong>Ukuran untuk motif ini</strong>
+                          {product.sizeTemplates.filter((size) => size.is_active).length > 0 ? (
+                            <>
+                              <p>Ukuran standar produk akan ditambahkan otomatis dengan stok 0. Kamu cukup mengatur stok masing-masing ukuran setelah motif dibuat.</p>
+                              <div className="admin-size-template-chips">{product.sizeTemplates.filter((size) => size.is_active).map((size) => <span key={size.id}>{size.size_label}</span>)}</div>
+                            </>
+                          ) : (
+                            <p>Produk ini belum memiliki ukuran standar. Setelah motif dibuat, kamu bisa menambahkan ukuran khusus pada panel stok motif.</p>
+                          )}
+                        </div>
                         <div className="admin-product-form">
                           <label className="admin-field">
                             <span>Nama varian / motif *</span>
@@ -1833,7 +2259,8 @@ async function handlePhotoUpload(
                       </p>
                     ) : (
                       product.variants.map((variant) => {
-                        const stock = Number(variant.stock_quantity)
+                        const stock = getVariantAvailableStock(variant)
+                        const hasSizeConfiguration = (variant.sizes ?? []).length > 0
                         const threshold = Number(
                           variant.low_stock_threshold,
                         )
@@ -1870,7 +2297,7 @@ async function handlePhotoUpload(
 
                             <div className="admin-variant-stock">
                               <strong>{stock}</strong>
-                              <span>stok · min. {threshold}</span>
+                              <span>{hasSizeConfiguration ? 'total stok ukuran aktif' : 'stok'} · min. {threshold}</span>
                             </div>
 
                             <span
@@ -1896,7 +2323,7 @@ async function handlePhotoUpload(
                               <button
                                 type="button"
                                 className="admin-outline-button"
-                                disabled={!variant.is_active}
+                                disabled={!variant.is_active || (variant.sizes ?? []).length > 0}
                                 onClick={() => {
                                   setRestockTarget(variant)
                                   setRestockQuantity('1')
@@ -1907,9 +2334,20 @@ async function handlePhotoUpload(
                                   setPageError('')
                                 }}
                               >
-                                Restock
+                                {(variant.sizes ?? []).length > 0 ? 'Stok per Ukuran' : 'Restock'}
                               </button>
                             </div>
+                            {(variant.sizes ?? []).some((size) => size.is_active) && (
+                              <small className="admin-empty-note">Motif ini memakai stok per ukuran. Total di atas adalah jumlah stok seluruh ukuran aktif.</small>
+                            )}
+
+                            <AdminVariantSizes
+                              variantId={variant.id}
+                              variantName={variant.variant_name}
+                              sizes={variant.sizes ?? []}
+                              legacyStockQuantity={Number(variant.stock_quantity) || 0}
+                              onChanged={() => setReloadKey((key) => key + 1)}
+                            />
 
                             {restockTarget?.id === variant.id && (
                               <form
