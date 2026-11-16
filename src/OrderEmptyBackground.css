@@ -201,3 +201,46 @@
     bottom: -12px;
   }
 }
+
+
+/* The custom checkout artwork must cover the entire empty-order section.
+   The previous 100% auto setting only painted the image's natural-height area,
+   leaving a plain brown block below it on tall mobile screens. */
+.order-select-empty-background::before {
+  background-size: cover, cover;
+  background-position: center top, center top;
+  background-repeat: no-repeat, no-repeat;
+}
+
+@media (max-width: 760px) {
+  /* Header/logo stays in place; content begins below the floating brand. */
+  .page-content:has(> .order-select-empty-background) {
+    padding-top: 108px;
+  }
+
+  .page-content:has(> .order-select-empty-background) > .order-select-empty-background {
+    min-height: calc(100svh - 108px);
+  }
+
+  .page-content:has(> .order-select-empty-background) > .order-select-empty-background::before {
+    top: -108px;
+    bottom: -12px;
+    background-size: cover, cover;
+    background-position: center top, center top;
+    background-repeat: no-repeat, no-repeat;
+  }
+}
+
+
+/* DESKTOP FIX: extend the custom Pesan background behind the floating logo/header.
+   App.css reserves 136px at the top of .site-page .page-content on desktop;
+   the former -58px offset left a cream strip above the artwork.
+   Mobile keeps its existing -108px / cover rules unchanged. */
+@media (min-width: 761px) {
+  .order-select-empty-background::before {
+    top: -136px;
+    background-size: cover, 125% auto;
+    background-position: center top, center top;
+    background-repeat: no-repeat, no-repeat;
+  }
+}

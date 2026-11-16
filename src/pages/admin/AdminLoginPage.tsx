@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
+import TurnstileChallenge from '../../components/TurnstileChallenge'
 import './Admin.css'
 
 export default function AdminLoginPage() {
@@ -10,10 +11,21 @@ export default function AdminLoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState('')
+  const [captchaResetKey, setCaptchaResetKey] = useState(0)
+  const turnstileSiteKey = (import.meta.env.VITE_TURNSTILE_SITE_KEY ?? '').trim()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
+    if (turnstileSiteKey && !captchaToken) {
+      setError('Selesaikan verifikasi keamanan terlebih dahulu.')
+      return
+    }
+    if (email.trim().length > 254 || password.length > 1024) {
+      setError('Email atau password tidak valid.')
+      return
+    }
     setLoading(true)
 
     try {
@@ -21,10 +33,19 @@ export default function AdminLoginPage() {
         await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
+          ...(captchaToken ? { options: { captchaToken } } : {}),
         })
 
       if (loginError || !data.user) {
-        setError('Email atau password tidak valid.')
+        const statusCode = Number((loginError as { status?: number } | null)?.status ?? 0)
+        const message = loginError?.message.toLowerCase() ?? ''
+        if (statusCode === 429 || message.includes('rate limit') || message.includes('too many requests')) {
+          setError('Terlalu banyak percobaan masuk. Tunggu beberapa menit sebelum mencoba kembali.')
+        } else if (message.includes('captcha')) {
+          setError('Verifikasi keamanan kedaluwarsa atau tidak valid. Silakan ulangi verifikasi.')
+        } else {
+          setError('Email atau password tidak valid.')
+        }
         return
       }
 
@@ -50,6 +71,10 @@ export default function AdminLoginPage() {
       setError('Tidak dapat menghubungi server. Coba kembali.')
     } finally {
       setLoading(false)
+      if (turnstileSiteKey) {
+        setCaptchaToken('')
+        setCaptchaResetKey((current) => current + 1)
+      }
     }
   }
 
@@ -95,6 +120,18 @@ export default function AdminLoginPage() {
               required
             />
 
+
+            {turnstileSiteKey && (
+              <div className="admin-login-captcha">
+                <TurnstileChallenge
+                  siteKey={turnstileSiteKey}
+                  resetKey={captchaResetKey}
+                  onToken={setCaptchaToken}
+                />
+                <p>Verifikasi ini membantu mencegah percobaan masuk otomatis oleh bot.</p>
+              </div>
+            )}
+
             {error && (
               <p className="admin-login-error" role="alert">
                 {error}
@@ -104,7 +141,7 @@ export default function AdminLoginPage() {
             <button
               type="submit"
               className="admin-login-submit"
-              disabled={loading}
+              disabled={loading || (Boolean(turnstileSiteKey) && !captchaToken)}
             >
               {loading ? 'Memeriksa akun...' : 'Masuk ke Dashboard'}
               {!loading && <span aria-hidden="true">→</span>}

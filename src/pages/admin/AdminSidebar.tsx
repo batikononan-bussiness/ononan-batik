@@ -2,14 +2,14 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import './AdminSidebar.css'
 
-export type AdminNavItem = 'dashboard' | 'reports' | 'online' | 'offline' | 'products' | 'settings'
+export type AdminNavItem = 'dashboard' | 'reports' | 'online' | 'offline' | 'products' | 'storage' | 'settings'
 
 type Props = {
   activeItem: AdminNavItem
   onLogout: () => void | Promise<void>
 }
 
-type MenuIconName = 'dashboard' | 'chart' | 'cart' | 'receipt' | 'package' | 'settings' | 'more'
+type MenuIconName = 'dashboard' | 'chart' | 'cart' | 'receipt' | 'package' | 'hard-drive' | 'settings' | 'more'
 
 type MenuItem = {
   key: AdminNavItem
@@ -42,6 +42,12 @@ const menuGroups: MenuGroup[] = [
     label: 'Manajemen Produk',
     items: [
       { key: 'products', label: 'Produk & Stok', path: '/admin/products', icon: 'package' },
+    ],
+  },
+  {
+    label: 'Sistem',
+    items: [
+      { key: 'storage', label: 'Penyimpanan', path: '/admin/storage', icon: 'hard-drive' },
     ],
   },
 ]
@@ -99,6 +105,13 @@ function MenuIcon({ name }: { name: MenuIconName }) {
           <path d="m3.5 8.2 8.5 4.9 8.5-4.9M12 13.1V21M8 5.2l9 5" />
         </svg>
       )
+    case 'hard-drive':
+      return (
+        <svg {...shared}>
+          <rect x="3" y="4" width="18" height="15" rx="2" />
+          <path d="M7 15h.01M11 15h.01M15 15h.01M3 9h18" />
+        </svg>
+      )
     case 'settings':
       return (
         <svg {...shared}>
@@ -120,7 +133,7 @@ function MenuIcon({ name }: { name: MenuIconName }) {
 export default function AdminSidebar({ activeItem, onLogout }: Props) {
   const navigate = useNavigate()
   const [moreOpen, setMoreOpen] = useState(false)
-  const moreIsActive = activeItem === 'products' || activeItem === 'settings'
+  const moreIsActive = activeItem === 'products' || activeItem === 'storage' || activeItem === 'settings'
 
   const goTo = (path: string) => {
     setMoreOpen(false)
@@ -207,6 +220,9 @@ export default function AdminSidebar({ activeItem, onLogout }: Props) {
             <div className="admin-mobile-more-menu" role="menu">
               <button type="button" role="menuitem" className={activeItem === 'products' ? 'active' : ''} onClick={() => goTo('/admin/products')}>
                 <MenuIcon name="package" /><span>Produk &amp; Stok</span>
+              </button>
+              <button type="button" role="menuitem" className={activeItem === 'storage' ? 'active' : ''} onClick={() => goTo('/admin/storage')}>
+                <MenuIcon name="hard-drive" /><span>Penyimpanan</span>
               </button>
               <button type="button" role="menuitem" className={activeItem === 'settings' ? 'active' : ''} onClick={() => goTo('/admin/settings')}>
                 <MenuIcon name="settings" /><span>Pengaturan</span>

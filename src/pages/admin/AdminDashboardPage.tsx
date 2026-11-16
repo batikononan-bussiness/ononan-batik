@@ -37,6 +37,8 @@ const initialSummary: DashboardSummary = {
   bestSeller: 'Belum ada data',
 }
 
+type StorageCapacityAlert = { databasePercent: number; storagePercent: number; tone: 'attention' | 'warning' | 'critical' }
+
 type TrendTone = 'positive' | 'negative' | 'neutral'
 type TrendInfo = { symbol: string; text: string; tone: TrendTone }
 
@@ -92,6 +94,7 @@ export default function AdminDashboardPage() {
   const [summary, setSummary] =
     useState<DashboardSummary>(initialSummary)
   const [dataError, setDataError] = useState('')
+  const [storageCapacityAlert, setStorageCapacityAlert] = useState<StorageCapacityAlert | null>(null)
 
   useEffect(() => {
     let active = true
@@ -151,6 +154,7 @@ export default function AdminDashboardPage() {
           variantResult,
           sizeResult,
           paidOrdersResult,
+          storageUsageResult,
         ] = await Promise.all([
           supabase
             .from('orders')
@@ -207,9 +211,30 @@ export default function AdminDashboardPage() {
             .eq('payment_status', 'paid')
             .neq('fulfillment_status', 'cancelled')
             .eq('exclude_from_reports', false),
+
+          // Optional storage metrics: dashboard summary must still work before migration 04 is installed.
+          supabase.rpc('admin_get_storage_usage'),
         ])
 
         if (!active) return
+
+        if (!storageUsageResult.error && storageUsageResult.data && typeof storageUsageResult.data === 'object') {
+          const storageMetrics = storageUsageResult.data as { database_bytes?: unknown; storage_bytes?: unknown }
+          const dbPercent = Math.max(0, Number(storageMetrics.database_bytes) || 0) / 500_000_000 * 100
+          const storagePercent = Math.max(0, Number(storageMetrics.storage_bytes) || 0) / 1_000_000_000 * 100
+          const maxPercent = Math.max(dbPercent, storagePercent)
+          if (maxPercent >= 70) {
+            setStorageCapacityAlert({
+              databasePercent: dbPercent,
+              storagePercent,
+              tone: maxPercent >= 95 ? 'critical' : maxPercent >= 85 ? 'warning' : 'attention',
+            })
+          } else {
+            setStorageCapacityAlert(null)
+          }
+        } else {
+          setStorageCapacityAlert(null)
+        }
 
         const queryErrors: unknown[] = [
           salesResult.error,
@@ -458,6 +483,18 @@ export default function AdminDashboardPage() {
           <div className="admin-data-warning" role="alert">
             {dataError}
           </div>
+        )}
+
+        {storageCapacityAlert && (
+          <section className={`admin-storage-dashboard-alert ${storageCapacityAlert.tone}`} role="alert">
+            <div>
+              <strong>{storageCapacityAlert.tone === 'critical' ? 'Penyimpanan kritis' : storageCapacityAlert.tone === 'warning' ? 'Penyimpanan hampir penuh' : 'Perhatikan kapasitas penyimpanan'}</strong>
+              <p>
+                Database: {storageCapacityAlert.databasePercent.toFixed(1)}% · Storage file: {storageCapacityAlert.storagePercent.toFixed(1)}% dari acuan Free. Buat arsip laporan dan periksa penggunaan sebelum kapasitas bertambah.
+              </p>
+            </div>
+            <button type="button" onClick={() => navigate('/admin/storage')}>Buka Penyimpanan</button>
+          </section>
         )}
 
         <section className="admin-stat-grid">

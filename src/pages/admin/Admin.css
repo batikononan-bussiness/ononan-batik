@@ -1963,219 +1963,25 @@
   align-self: stretch;
 }
 
-/* Pengaturan ukuran standar pada level produk */
-.admin-product-size-template-editor {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 1.05fr);
-  align-items: start;
-  gap: 14px 22px;
-  padding: 17px;
-  border: 1px solid var(--admin-line);
-  background: #f8f1e9;
-  min-width: 0;
-}
 
-.admin-product-size-template-editor-copy {
-  min-width: 0;
-}
-
-.admin-product-size-template-editor-copy strong {
-  display: block;
-  margin-bottom: 7px;
-  color: var(--admin-brown-950);
-  font-size: 13px;
-}
-
-.admin-product-size-template-editor-copy p {
-  margin: 0;
-  color: var(--admin-muted);
-  font-size: 11px;
-  line-height: 1.8;
-}
-
-.admin-product-size-template-editor > .admin-field {
-  min-width: 0;
-  margin: 0;
-}
-
-.admin-product-size-template-preview {
+/* Storage capacity warning on the admin dashboard */
+.admin-storage-dashboard-alert {
   display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  grid-column: 1 / -1;
-  min-width: 0;
-}
-
-.admin-product-size-template-preview > span {
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-width: 35px;
-  padding: 6px 10px;
-  border: 1px solid #d9c2a8;
-  background: #fffdf9;
-  color: var(--admin-brown-900);
-  font-size: 11px;
-  font-weight: 600;
+  justify-content: space-between;
+  gap: 18px;
+  margin: 18px 0;
+  padding: 16px 18px;
+  border: 1px solid #d8c39e;
+  background: #fbf4e7;
+  color: #65451f;
 }
-
-.admin-product-size-template-preview > small {
-  color: var(--admin-muted);
-  font-size: 11px;
-  line-height: 1.7;
-}
-
-@media (max-width: 800px) {
-  .admin-product-size-template-editor {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-    padding: 14px;
-  }
-
-  .admin-product-size-template-preview {
-    grid-column: 1;
-  }
-}
-
-/* Ukuran standar produk: input dan chip dibuat sebagai kontrol yang jelas,
-   tidak bergantung pada style tombol global dan tetap nyaman di layar HP. */
-.admin-product-size-template-editor.admin-field-full {
-  grid-column: 1 / -1;
-  width: 100%;
-  box-sizing: border-box;
-  border: 1px solid #d8c4af;
-  border-radius: 10px;
-  background: #f8f1e9;
-  padding: 18px;
-}
-
-.admin-size-template-controls {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-  width: 100%;
-}
-
-.admin-size-template-add-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 10px;
-  min-width: 0;
-}
-
-.admin-size-template-add-row .admin-field {
-  min-width: 0;
-  margin: 0;
-}
-
-.admin-size-template-add-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 44px;
-  padding: 0 16px;
-  border: 1px solid #62432e;
-  border-radius: 6px;
-  background: #62432e;
-  color: #fffaf4;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background .18s ease, border-color .18s ease, transform .18s ease;
-}
-
-.admin-size-template-add-button:hover {
-  background: #493020;
-  border-color: #493020;
-}
-
-.admin-size-template-add-button:active {
-  transform: translateY(1px);
-}
-
-.admin-size-template-add-button:focus-visible,
-.admin-size-template-chip button:focus-visible {
-  outline: 3px solid rgba(153, 111, 65, .32);
-  outline-offset: 2px;
-}
-
-.admin-size-template-chip-list {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 11px;
-  border: 1px dashed #d7c0a9;
-  border-radius: 8px;
-  background: rgba(255, 253, 249, .72);
-}
-
-.admin-size-template-chip-list > small {
-  color: var(--admin-muted);
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.admin-size-template-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 34px;
-  padding: 4px 6px 4px 11px;
-  border: 1px solid #d7c0a9;
-  border-radius: 7px;
-  background: #fffdf9;
-  color: #503725;
-  font-size: 13px;
-}
-
-.admin-size-template-chip strong {
-  font-weight: 700;
-}
-
-.admin-size-template-chip button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 23px;
-  height: 23px;
-  padding: 0;
-  border: 1px solid #ead8ca;
-  border-radius: 5px;
-  background: #f8efea;
-  color: #8b4036;
-  font-size: 17px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.admin-size-template-chip button:hover {
-  background: #f1dfd7;
-  border-color: #cda99b;
-}
-
+.admin-storage-dashboard-alert.warning { border-color: #d5a56f; background: #fff2e2; color: #78451b; }
+.admin-storage-dashboard-alert.critical { border-color: #d9a09a; background: #fff0ed; color: #853b32; }
+.admin-storage-dashboard-alert strong { display: block; font-size: 13px; }
+.admin-storage-dashboard-alert p { margin: 5px 0 0; font-size: 11px; line-height: 1.65; }
+.admin-storage-dashboard-alert button { flex: 0 0 auto; min-height: 40px; padding: 0 14px; border: 1px solid currentColor; background: transparent; color: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
 @media (max-width: 680px) {
-  .admin-product-size-template-editor.admin-field-full {
-    padding: 13px;
-    gap: 12px;
-  }
-
-  .admin-size-template-add-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .admin-size-template-add-button {
-    width: 100%;
-    min-height: 44px;
-  }
-
-  .admin-size-template-chip-list {
-    padding: 9px;
-    gap: 7px;
-  }
+  .admin-storage-dashboard-alert { align-items: stretch; flex-direction: column; gap: 12px; padding: 14px; }
+  .admin-storage-dashboard-alert button { width: 100%; }
 }

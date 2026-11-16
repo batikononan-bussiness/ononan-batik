@@ -8,6 +8,7 @@ import AdminDashboardPage from './pages/admin/AdminDashboardPage'
 import AdminOnlineOrdersPage from './pages/admin/AdminOnlineOrdersPage'
 import AdminReportsPage from './pages/admin/AdminReportsPage'
 import AdminSettingsPage from './pages/admin/AdminSettingsPage'
+import AdminStoragePage from './pages/admin/AdminStoragePage'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   BrowserRouter,
@@ -480,13 +481,6 @@ function SiteFooter() {
 
 function HomePage() {
   const [activeHeroBackground, setActiveHeroBackground] = useState(0)
-  const [businessProfile, setBusinessProfile] = useState(DEFAULT_PUBLIC_BUSINESS_PROFILE)
-
-  useEffect(() => {
-    let active = true
-    fetchPublicBusinessProfile().then((profile) => { if (active) setBusinessProfile(profile) })
-    return () => { active = false }
-  }, [])
 
   useEffect(() => {
     // Honor the visitor's reduced-motion preference.
@@ -563,15 +557,6 @@ function HomePage() {
           </span>
         </section>
       </main>
-
-      <section className="home-operating-hours" aria-label="Jam operasional Ononan Batik">
-        <div className="home-operating-hours-icon" aria-hidden="true">◷</div>
-        <div className="home-operating-hours-copy">
-          <span className="home-operating-hours-kicker">JAM OPERASIONAL</span>
-          <strong>Senin–Sabtu · {businessProfile.open_time.replace(':', '.')}–{businessProfile.close_time.replace(':', '.')} WIB</strong>
-          <p>Minggu tutup. Libur nasional atau tanggal merah tetap buka.</p>
-        </div>
-      </section>
 
       <SiteFooter />
     </div>
@@ -2613,6 +2598,7 @@ function AppRoutes() {
       <Route path="/admin/online-orders" element={<AdminOnlineOrdersPage />} />
       <Route path="/admin/reports" element={<AdminReportsPage />} />
       <Route path="/admin/settings" element={<AdminSettingsPage />} />
+      <Route path="/admin/storage" element={<AdminStoragePage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )

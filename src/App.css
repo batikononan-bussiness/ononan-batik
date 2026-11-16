@@ -2732,37 +2732,8 @@
 }
 
 
-/* Jam operasional tampil langsung pada halaman utama tanpa mengganggu hero. */
-.home-operating-hours {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  width: min(100% - 48px, 1180px);
-  margin: 0 auto;
-  padding: 21px 0 24px;
-  border-bottom: 1px solid rgba(151, 115, 84, .28);
-}
-.home-operating-hours-icon {
-  display: grid;
-  flex: 0 0 42px;
-  width: 42px;
-  height: 42px;
-  place-items: center;
-  border: 1px solid #b99b7d;
-  border-radius: 50%;
-  color: #8a6849;
-  font-size: 25px;
-}
-.home-operating-hours-copy { min-width: 0; display: grid; gap: 3px; }
-.home-operating-hours-kicker { color: #98734f; font-size: 9px; letter-spacing: .16em; font-weight: 700; }
-.home-operating-hours-copy strong { color: #342319; font-size: 14px; }
-.home-operating-hours-copy p { margin: 0; color: #88796b; font-size: 11px; line-height: 1.6; }
+/* Keterangan jam operasional tetap tersedia pada halaman profil/pemesanan, bukan beranda. */
 .profile-operating-note { display: block; margin-top: 7px; color: rgba(255, 248, 239, .78); font-size: 12px; line-height: 1.7; }
-@media (max-width: 600px) {
-  .home-operating-hours { width: calc(100% - 36px); gap: 12px; padding: 17px 0 20px; }
-  .home-operating-hours-icon { flex-basis: 38px; width: 38px; height: 38px; }
-  .home-operating-hours-copy strong { font-size: 13px; }
-}
 
 /* Homepage hero refinement — keep all copy on the photographic background. */
 .home-screen .home-hero {
@@ -2878,4 +2849,113 @@
   .home-screen .hero-description { font-size: 13px; line-height: 1.75; }
   .home-screen .hero-actions { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 340px; }
   .home-screen .hero-actions .button { width: 100%; }
+}
+
+
+/* FINAL HOMEPAGE REFINEMENT — footer remains part of the page, never clipped. */
+.home-screen {
+  height: auto;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow-x: clip;
+  overflow-y: visible;
+}
+
+.home-screen .home-hero {
+  flex: 1 0 auto;
+}
+
+.home-screen > .site-footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  width: 100%;
+  min-height: 76px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 28px;
+  padding: 20px clamp(20px, 5vw, 72px);
+  border-top: 1px solid rgba(255, 250, 244, 0.15);
+  background: #251811;
+  color: #fffaf4;
+}
+
+.home-screen > .site-footer .footer-label {
+  color: #c5a989;
+}
+
+.home-screen > .site-footer .footer-social,
+.home-screen > .site-footer .social-item,
+.home-screen > .site-footer .social-item a,
+.home-screen > .site-footer .social-item span {
+  color: #fffaf4;
+}
+
+.home-screen > .site-footer .footer-social {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px 24px;
+}
+
+@media (max-width: 760px) {
+  .home-screen {
+    padding-bottom: 0;
+  }
+
+  .home-screen .home-hero {
+    min-height: max(760px, 100svh);
+    padding: 116px 20px 66px;
+  }
+
+  /* These selectors intentionally outrank the desktop background rules above. */
+  .home-screen .home-hero-background--first {
+    background-image:
+      linear-gradient(
+        180deg,
+        rgba(37, 24, 17, 0.36) 0%,
+        rgba(37, 24, 17, 0.30) 42%,
+        rgba(37, 24, 17, 0.62) 100%
+      ),
+      url("/images/background-mobile-1.jpg");
+    background-size: cover;
+    background-position: center center;
+    background-repeat: no-repeat;
+  }
+
+  .home-screen .home-hero-background--second {
+    background-image:
+      linear-gradient(
+        180deg,
+        rgba(37, 24, 17, 0.36) 0%,
+        rgba(37, 24, 17, 0.30) 42%,
+        rgba(37, 24, 17, 0.62) 100%
+      ),
+      url("/images/background-mobile-2.png");
+    background-size: cover;
+    background-position: center center;
+    background-repeat: no-repeat;
+  }
+
+  .home-screen > .site-footer {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 13px;
+    padding: 22px 18px calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .home-screen > .site-footer .footer-social {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: start;
+    gap: 12px;
+  }
+
+  .home-screen > .site-footer .social-item {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
 }
