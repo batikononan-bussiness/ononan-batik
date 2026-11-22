@@ -99,6 +99,11 @@ function slugify(value: string) {
     .replace(/^-|-$/g, '')
 }
 
+const MAX_SOURCE_IMAGE_BYTES = 15 * 1024 * 1024
+const MAX_STORED_IMAGE_BYTES = 4.7 * 1024 * 1024
+const MAX_IMAGE_DIMENSION = 2000
+const MAX_IMAGE_PIXELS = 36_000_000
+
 function getVariantImageExtension(file: File): string | null {
   if (file.type === 'image/jpeg') return 'jpg'
   if (file.type === 'image/png') return 'png'
@@ -106,26 +111,175 @@ function getVariantImageExtension(file: File): string | null {
   return null
 }
 
+function canvasToWebp(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob || blob.type !== 'image/webp') {
+        reject(new Error('Browser tidak berhasil mengubah foto ke WebP. Perbarui browser atau pilih foto lain.'))
+        return
+      }
+      resolve(blob)
+    }, 'image/webp', quality)
+  })
+}
+
+/**
+ * Normalize JPEG/PNG uploads to WebP in the browser before sending them to
+ * Supabase Storage. The source file is never uploaded and no server secret is
+ * needed. Large phone images are resized to a 2,000 px long edge.
+ */
+async function convertAdminImageToWebp(file: File): Promise<File> {
+  if (!getVariantImageExtension(file)) {
+    throw new Error('Format foto harus JPEG, PNG, atau WebP.')
+  }
+  if (file.size > MAX_SOURCE_IMAGE_BYTES) {
+    throw new Error('Ukuran foto asli maksimal 15 MB. Pilih foto yang lebih kecil.')
+  }
+
+  // A reasonably sized WebP is already optimized; keep its original bytes.
+  if (file.type === 'image/webp' && file.size <= MAX_STORED_IMAGE_BYTES) {
+    return file
+  }
+
+  let bitmap: ImageBitmap | null = null
+  let objectUrl: string | null = null
+
+  try {
+    let source: CanvasImageSource
+    let sourceWidth = 0
+    let sourceHeight = 0
+
+    if (typeof createImageBitmap === 'function') {
+      try {
+        bitmap = await createImageBitmap(file)
+      } catch {
+        // Fall back to the HTMLImageElement decoder for older mobile browsers.
+        bitmap = null
+      }
+    }
+
+    if (bitmap) {
+      source = bitmap
+      sourceWidth = bitmap.width
+      sourceHeight = bitmap.height
+    } else {
+      objectUrl = URL.createObjectURL(file)
+      const image = new Image()
+      image.decoding = 'async'
+      image.src = objectUrl
+      await image.decode()
+      source = image
+      sourceWidth = image.naturalWidth
+      sourceHeight = image.naturalHeight
+    }
+
+    if (!sourceWidth || !sourceHeight) {
+      throw new Error('Dimensi foto tidak dapat dibaca.')
+    }
+    if (sourceWidth * sourceHeight > MAX_IMAGE_PIXELS) {
+      throw new Error('Resolusi foto terlalu besar untuk diproses di HP. Pilih foto dengan resolusi standar.')
+    }
+
+    const scale = Math.min(1, MAX_IMAGE_DIMENSION / Math.max(sourceWidth, sourceHeight))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(sourceWidth * scale))
+    canvas.height = Math.max(1, Math.round(sourceHeight * scale))
+
+    const context = canvas.getContext('2d', { alpha: false })
+    if (!context) throw new Error('Browser tidak dapat memproses gambar.')
+    context.imageSmoothingEnabled = true
+    context.imageSmoothingQuality = 'high'
+    context.drawImage(source, 0, 0, canvas.width, canvas.height)
+
+    let webpBlob: Blob | null = null
+    for (const quality of [0.88, 0.84, 0.8, 0.76, 0.72]) {
+      webpBlob = await canvasToWebp(canvas, quality)
+      if (webpBlob.size <= MAX_STORED_IMAGE_BYTES) break
+    }
+
+    if (!webpBlob || webpBlob.size > MAX_STORED_IMAGE_BYTES) {
+      throw new Error('Hasil kompresi masih melebihi 4,7 MB. Pilih foto dengan ukuran atau resolusi lebih kecil.')
+    }
+
+    const baseName = file.name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]+/g, '-') || 'foto-produk'
+    return new File([webpBlob], `${baseName}.webp`, {
+      type: 'image/webp',
+      lastModified: Date.now(),
+    })
+  } catch (error) {
+    if (error instanceof Error) throw error
+    throw new Error('Foto gagal diproses menjadi WebP. Coba pilih foto lain.', { cause: error })
+  } finally {
+    bitmap?.close()
+    if (objectUrl) URL.revokeObjectURL(objectUrl)
+  }
+}
+
+/**
+ * Remove a product image only after verifying that neither the product gallery
+ * nor any motif still references the object. If a reference query fails, keep
+ * the file; a harmless leftover is safer than a broken product image.
+ */
+async function removeProductImageIfUnreferenced(
+  storagePath: string,
+): Promise<{ status: 'deleted' | 'referenced' | 'error'; error: string | null }> {
+  const [galleryRefs, variantRefs] = await Promise.all([
+    supabase
+      .from('product_images')
+      .select('id')
+      .eq('storage_path', storagePath)
+      .limit(1),
+    supabase
+      .from('product_variants')
+      .select('id')
+      .eq('variant_image_path', storagePath)
+      .limit(1),
+  ])
+
+  if (galleryRefs.error || variantRefs.error) {
+    return {
+      status: 'error',
+      error: galleryRefs.error?.message || variantRefs.error?.message || 'Referensi foto tidak dapat diperiksa.',
+    }
+  }
+
+  if ((galleryRefs.data?.length ?? 0) > 0 || (variantRefs.data?.length ?? 0) > 0) {
+    return { status: 'referenced', error: null }
+  }
+
+  const { error } = await supabase.storage
+    .from('product-images')
+    .remove([storagePath])
+
+  return error
+    ? { status: 'error', error: error.message }
+    : { status: 'deleted', error: null }
+}
+
 async function uploadVariantImage(
   file: File,
   productId: string,
   variantId: string,
 ): Promise<{ path: string | null; error: string | null }> {
-  const extension = getVariantImageExtension(file)
-  if (!extension) {
-    return { path: null, error: 'Format foto harus JPEG, PNG, atau WebP.' }
-  }
-  if (file.size > 5 * 1024 * 1024) {
-    return { path: null, error: 'Ukuran foto motif maksimal 5 MB.' }
-  }
+  try {
+    const optimizedFile = await convertAdminImageToWebp(file)
+    const path = `${productId}/variants/${variantId}/${crypto.randomUUID()}.webp`
+    const { error } = await supabase.storage
+      .from('product-images')
+      .upload(path, optimizedFile, {
+        contentType: 'image/webp',
+        cacheControl: '31536000',
+        upsert: false,
+      })
 
-  const path = `${productId}/variants/${variantId}/${crypto.randomUUID()}.${extension}`
-  const { error } = await supabase.storage
-    .from('product-images')
-    .upload(path, file, { contentType: file.type, upsert: false })
-
-  if (error) return { path: null, error: error.message }
-  return { path, error: null }
+    if (error) return { path: null, error: error.message }
+    return { path, error: null }
+  } catch (error) {
+    return {
+      path: null,
+      error: error instanceof Error ? error.message : 'Foto gagal diproses atau diunggah.',
+    }
+  }
 }
 
 function formatRupiah(value: number) {
@@ -848,8 +1002,8 @@ async function handlePhotoUpload(
     return
   }
 
-  if (photoFile.size > 5 * 1024 * 1024) {
-    setPageError('Ukuran foto maksimal 5 MB.')
+  if (photoFile.size > MAX_SOURCE_IMAGE_BYTES) {
+    setPageError('Ukuran foto asli maksimal 15 MB. Foto akan otomatis diperkecil dan diubah menjadi WebP saat diunggah.')
     return
   }
 
@@ -858,19 +1012,14 @@ async function handlePhotoUpload(
   setMessage('')
 
   try {
-    const extension =
-      photoFile.type === 'image/jpeg'
-        ? 'jpg'
-        : photoFile.type === 'image/png'
-          ? 'png'
-          : 'webp'
-
-    const storagePath = `${photoTarget.id}/${crypto.randomUUID()}.${extension}`
+    const optimizedPhoto = await convertAdminImageToWebp(photoFile)
+    const storagePath = `${photoTarget.id}/${crypto.randomUUID()}.webp`
 
     const { error: uploadError } = await supabase.storage
       .from('product-images')
-      .upload(storagePath, photoFile, {
-        contentType: photoFile.type,
+      .upload(storagePath, optimizedPhoto, {
+        contentType: 'image/webp',
+        cacheControl: '31536000',
         upsert: false,
       })
 
@@ -924,14 +1073,14 @@ async function handlePhotoUpload(
       return
     }
 
-    setMessage(`Foto untuk "${photoTarget.name}" berhasil diunggah.`)
+    setMessage(`Foto untuk "${photoTarget.name}" berhasil diunggah dan dioptimalkan ke WebP.`)
     setPhotoTarget(null)
     setPhotoFile(null)
     setPhotoAlt('')
     setReloadKey((key) => key + 1)
   } catch (error) {
     console.error('Upload foto gagal:', error)
-    setPageError('Upload foto gagal. Silakan coba kembali.')
+    setPageError(error instanceof Error ? error.message : 'Upload foto gagal. Silakan coba kembali.')
   } finally {
     setSavingPhoto(false)
   }
@@ -1112,8 +1261,8 @@ async function handlePhotoUpload(
       setPageError('Format foto motif harus JPEG, PNG, atau WebP.')
       return
     }
-    if (editVariantImageFile && editVariantImageFile.size > 5 * 1024 * 1024) {
-      setPageError('Ukuran foto motif maksimal 5 MB.')
+    if (editVariantImageFile && editVariantImageFile.size > MAX_SOURCE_IMAGE_BYTES) {
+      setPageError('Ukuran foto asli maksimal 15 MB. Foto akan otomatis diproses menjadi WebP.')
       return
     }
 
@@ -1163,18 +1312,17 @@ async function handlePhotoUpload(
         return
       }
 
-      if (uploadedPath && editingVariant.variant_image_path) {
-        const { error: oldImageDeleteError } = await supabase.storage
-          .from('product-images')
-          .remove([editingVariant.variant_image_path])
-        if (oldImageDeleteError) {
-          console.warn('Foto motif lama belum dapat dihapus:', oldImageDeleteError)
+      if (uploadedPath && editingVariant.variant_image_path && editingVariant.variant_image_path !== uploadedPath) {
+        const cleanup = await removeProductImageIfUnreferenced(editingVariant.variant_image_path)
+        if (cleanup.status === 'error') {
+          console.warn('Foto motif lama belum dapat dibersihkan:', cleanup.error)
+          setPageError(`Foto baru berhasil dipasang, tetapi file foto lama belum berhasil dibersihkan: ${cleanup.error}`)
         }
       }
 
       setMessage(
         uploadedPath
-          ? `Varian "${name}" dan foto motifnya berhasil diperbarui.`
+          ? `Varian "${name}" dan foto motif WebP berhasil diperbarui.`
           : `Varian "${name}" berhasil diperbarui.`,
       )
       setEditingVariant(null)
@@ -1215,8 +1363,8 @@ async function handlePhotoUpload(
       setPageError('Format foto motif harus JPEG, PNG, atau WebP.')
       return
     }
-    if (newVariantImageFile && newVariantImageFile.size > 5 * 1024 * 1024) {
-      setPageError('Ukuran foto motif maksimal 5 MB.')
+    if (newVariantImageFile && newVariantImageFile.size > MAX_SOURCE_IMAGE_BYTES) {
+      setPageError('Ukuran foto asli maksimal 15 MB. Foto akan otomatis diproses menjadi WebP.')
       return
     }
 
@@ -1311,7 +1459,7 @@ async function handlePhotoUpload(
 
       setMessage(
         newVariantImageFile
-          ? `Varian "${name}" dan foto motif berhasil ditambahkan. Stok awal 0; gunakan Restock untuk menambah stok.`
+          ? `Varian "${name}" dan foto motif WebP berhasil ditambahkan. Stok awal 0; gunakan Restock untuk menambah stok.`
           : `Varian "${name}" berhasil ditambahkan dengan stok awal 0.`,
       )
       setAddVariantTarget(null)
@@ -1392,12 +1540,9 @@ async function handlePhotoUpload(
         }
       }
 
-      const { error: storageError } = await supabase.storage
-        .from('product-images')
-        .remove([image.storage_path])
-
-      if (storageError) {
-        problems.push('Referensi foto di katalog terhapus, tetapi file di Storage gagal dihapus.')
+      const cleanup = await removeProductImageIfUnreferenced(image.storage_path)
+      if (cleanup.status === 'error') {
+        problems.push(`Referensi foto terhapus, tetapi file fisik belum dapat dibersihkan: ${cleanup.error}`)
       }
 
       setMessage(`Foto produk "${product.name}" dihapus dari katalog.`)
@@ -2100,7 +2245,7 @@ async function handlePhotoUpload(
                       >
                         <h4>Unggah foto — {product.name}</h4>
                         <label className="admin-field">
-                          <span>Pilih foto (JPEG, PNG, WebP, maksimal 5 MB)</span>
+                          <span>Pilih foto (JPEG, PNG, WebP; foto asli maks. 15 MB, otomatis WebP)</span>
                           <input
                             type="file"
                             accept="image/jpeg,image/png,image/webp"
@@ -2224,7 +2369,7 @@ async function handlePhotoUpload(
                             />
                           </label>
                           <label className="admin-field admin-field-full">
-                            <span>Foto motif (JPEG, PNG, WebP; maks. 5 MB)</span>
+                            <span>Foto motif (JPEG, PNG, WebP; foto asli maks. 15 MB, otomatis WebP)</span>
                             <input
                               type="file"
                               accept="image/jpeg,image/png,image/webp"
@@ -2466,7 +2611,7 @@ async function handlePhotoUpload(
                                       accept="image/jpeg,image/png,image/webp"
                                       onChange={(event) => setEditVariantImageFile(event.target.files?.[0] ?? null)}
                                     />
-                                    <small className="admin-empty-note">Kosongkan jika foto saat ini tidak ingin diubah. Maksimal 5 MB.</small>
+                                    <small className="admin-empty-note">Kosongkan jika foto saat ini tidak ingin diubah. Foto asli maks. 15 MB dan otomatis diubah ke WebP.</small>
                                   </label>
                                   <div className="admin-field-full admin-switch-field">
                                     <ToggleSwitch

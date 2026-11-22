@@ -479,8 +479,34 @@ function SiteFooter() {
   )
 }
 
+function getHomeProductImage(product: CatalogProduct): string | null {
+  const primaryImage = [...(product.images ?? [])].sort(
+    (a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order,
+  )[0]
+  if (primaryImage?.storage_path) return getProductImageUrl(primaryImage.storage_path)
+
+  const motifImage = product.variants?.find((variant) => variant.variant_image_path)?.variant_image_path
+  return motifImage ? getProductImageUrl(motifImage) : null
+}
+
+function getHomeCategoryDescription(categoryName: string): string {
+  const name = categoryName.trim().toLocaleLowerCase('id-ID')
+
+  if (name.includes('kain')) return 'Kain batik pilihan untuk bahan busana, jahitan, dan berbagai kreasi.'
+  if (name.includes('gamis')) return 'Busana gamis bermotif batik untuk tampilan anggun di berbagai kesempatan.'
+  if (name.includes('baju')) return 'Pilihan baju batik untuk melengkapi gaya sehari-hari maupun acara khusus.'
+  if (name.includes('mukena')) return 'Mukena bermotif batik dengan sentuhan khas untuk menemani ibadah.'
+  if (name.includes('sprei')) return 'Sprei bermotif batik untuk menghadirkan nuansa hangat pada ruang istirahat.'
+  if (name.includes('daster')) return 'Busana santai bermotif batik yang nyaman untuk aktivitas di rumah.'
+  if (name.includes('sarung')) return 'Sarung batik sebagai pelengkap busana dan kebutuhan sehari-hari.'
+
+  return `Temukan koleksi ${categoryName} dengan motif khas Ononan Batik.`
+}
+
 function HomePage() {
   const [activeHeroBackground, setActiveHeroBackground] = useState(0)
+  const [homeProducts, setHomeProducts] = useState<CatalogProduct[]>([])
+  const [businessProfile, setBusinessProfile] = useState(DEFAULT_PUBLIC_BUSINESS_PROFILE)
 
   useEffect(() => {
     // Honor the visitor's reduced-motion preference.
@@ -493,10 +519,51 @@ function HomePage() {
     return () => window.clearInterval(intervalId)
   }, [])
 
+  useEffect(() => {
+    let active = true
+    fetchPublicProducts()
+      .then(({ products }) => {
+        if (active) setHomeProducts(products)
+      })
+      .catch((error: unknown) => {
+        console.warn('Koleksi landing page belum dapat dimuat:', error)
+      })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    fetchPublicBusinessProfile().then((profile) => {
+      if (active) setBusinessProfile(profile)
+    })
+    return () => { active = false }
+  }, [])
+
+  const categoryMap = homeProducts.reduce<Map<string, CatalogProduct[]>>((groups, product) => {
+    const categoryName = product.category?.name?.trim() || 'Koleksi Lainnya'
+    const group = groups.get(categoryName) ?? []
+    group.push(product)
+    groups.set(categoryName, group)
+    return groups
+  }, new Map())
+  const homeCategories = [...categoryMap.entries()]
+    .map(([name, products]) => ({
+      name,
+      products,
+      image: products.map(getHomeProductImage).find((image): image is string => Boolean(image)) ?? null,
+    }))
+    .slice(0, 3)
+  const featuredProducts = (homeProducts.filter((product) => product.is_featured).length > 0
+    ? homeProducts.filter((product) => product.is_featured)
+    : homeProducts).slice(0, 3)
+  const storyProduct = homeProducts.find((product) => getHomeProductImage(product))
+  const storyImage = (storyProduct ? getHomeProductImage(storyProduct) : null) ?? '/images/ononan-hero-2.jpg'
+
   return (
     <div className="home-screen">
       <SiteHeader />
 
+      {/* Hero lama dipertahankan: slideshow, teks, tombol, dan navbar tidak diubah. */}
       <main className="home-hero">
         <div
           className={`home-hero-background home-hero-background--first${activeHeroBackground === 0 ? ' is-active' : ''}`}
@@ -558,11 +625,233 @@ function HomePage() {
         </section>
       </main>
 
+      {/* Landing page tambahan hanya berada di bawah hero pada halaman Beranda. */}
+      <section className="home-landing-sections" aria-label="Informasi Ononan Batik">
+        <div className="home-landing-story home-landing-container">
+          <div className="home-landing-story-media">
+            <img src={storyImage} alt={storyProduct ? `Koleksi ${storyProduct.name} dari Ononan Batik` : 'Koleksi batik Ononan Batik'} loading="lazy" />
+            <span className="home-landing-image-note">WARISAN MOTIF · ONONAN BATIK</span>
+          </div>
+          <div className="home-landing-story-copy">
+            <p className="home-landing-eyebrow">CERITA DI BALIK KAIN</p>
+            <h2>Batik bukan sekadar motif. Ada cerita yang ikut dibawa.</h2>
+            <p>
+              Ononan Batik menghadirkan pilihan karya batik untuk menemani berbagai momen.
+              Temukan motif, warna, dan produk yang terasa dekat dengan cerita Anda.
+            </p>
+            <Link className="home-landing-featured-button home-landing-text-button" to="/profil">
+              Kenali cerita Ononan Batik <span aria-hidden="true">↗</span>
+            </Link>
+          </div>
+        </div>
+
+        <div className="home-landing-categories-wrap">
+          <div className="home-landing-container">
+            <div className="home-landing-section-heading">
+              <div>
+                <p className="home-landing-eyebrow">PILIHAN UNTUK ANDA</p>
+                <h2>Jelajahi kategori produk</h2>
+                <p>Temukan koleksi berdasarkan jenis produk yang Anda cari.</p>
+              </div>
+              <Link className="home-landing-featured-button home-landing-text-button" to="/katalog">
+                Jelajahi semua kategori <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+
+            {homeCategories.length > 0 ? (
+              <div className="home-landing-category-grid">
+                {homeCategories.map((category) => (
+                  <Link className="home-landing-category-card" to="/katalog" key={category.name}>
+                    <div className="home-landing-category-image">
+                      {category.image ? (
+                        <img src={category.image} alt={`Koleksi kategori ${category.name}`} loading="lazy" />
+                      ) : (
+                        <div className="home-landing-category-placeholder">ONONAN BATIK</div>
+                      )}
+                    </div>
+                    <div className="home-landing-category-content">
+                      <div className="home-landing-category-copy">
+                        <h3>{category.name}</h3>
+                        <p>{getHomeCategoryDescription(category.name)}</p>
+                      </div>
+                      <span className="home-landing-round-arrow" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" focusable="false">
+                          <path d="M7 17 17 7M8 7h9v9" />
+                        </svg>
+                      </span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="home-landing-empty-category">
+                <p>Koleksi kategori sedang dipersiapkan.</p>
+                <Link className="home-landing-featured-button home-landing-text-button" to="/katalog">Buka katalog <span aria-hidden="true">→</span></Link>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="home-landing-featured home-landing-container">
+          <div className="home-landing-section-heading">
+            <div>
+              <p className="home-landing-eyebrow">KOLEKSI PILIHAN</p>
+              <h2>Temukan karya yang menarik perhatian Anda</h2>
+              <p>Lihat beberapa pilihan produk dari katalog Ononan Batik.</p>
+            </div>
+            <Link className="home-landing-featured-button" to="/katalog">
+              Lihat semua produk <span aria-hidden="true">→</span>
+            </Link>
+          </div>
+
+          {featuredProducts.length > 0 ? (
+            <div className="home-landing-product-grid">
+              {featuredProducts.map((product) => {
+                const image = getHomeProductImage(product)
+                const activeVariants = product.variants.filter((variant) => variant.is_active)
+                const prices = activeVariants.map((variant) => Number(variant.price)).filter(Number.isFinite)
+                const minPrice = prices.length > 0 ? Math.min(...prices) : null
+                return (
+                  <article className="home-landing-product-card" key={product.id}>
+                    <Link className="home-landing-product-image" to={`/pesan?produk=${encodeURIComponent(product.id)}`} aria-label={`Lihat ${product.name}`}>
+                      {image ? <img src={image} alt={product.name} loading="lazy" /> : <span>ONONAN BATIK</span>}
+                    </Link>
+                    <div className="home-landing-product-copy">
+                      <p className="home-landing-product-category">{product.category?.name || 'KOLEKSI BATIK'}</p>
+                      <h3>{product.name}</h3>
+                      <p className="home-landing-product-description">{product.description || 'Temukan detail motif dan pilihan ukuran di halaman produk.'}</p>
+                      <div className="home-landing-product-bottom">
+                        <strong>{minPrice === null ? 'Harga tersedia di katalog' : formatRupiah(minPrice)}</strong>
+                        <Link to={`/pesan?produk=${encodeURIComponent(product.id)}`} aria-label={`Pilih ${product.name}`}>Pilih produk <span aria-hidden="true">→</span></Link>
+                      </div>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="home-landing-empty-category">
+              <p>Produk pilihan akan tampil di sini setelah katalog tersedia.</p>
+              <Link className="home-landing-featured-button home-landing-text-button" to="/katalog">Buka katalog <span aria-hidden="true">→</span></Link>
+            </div>
+          )}
+        </div>
+
+        <section className="home-landing-howto-wrap">
+          <div className="home-landing-container">
+            <div className="home-landing-section-heading home-landing-howto-heading">
+              <div>
+                <p className="home-landing-eyebrow">PESAN DENGAN MUDAH</p>
+                <h2>Bagaimana cara memesan?</h2>
+                <p>Ikuti tiga langkah sederhana untuk memulai pesanan Anda.</p>
+              </div>
+              <Link className="home-landing-featured-button home-landing-text-button home-landing-featured-button--dark" to="/jelajahi">
+                Informasi lebih lanjut <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+
+            <div className="home-landing-steps">
+              <article className="home-landing-step-card home-landing-step-card--catalog">
+                <span className="home-landing-step-number">01</span>
+                <span className="home-landing-step-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" focusable="false"><circle cx="10.8" cy="10.8" r="6.1" /><path d="m15.3 15.3 4.1 4.1" /></svg>
+                </span>
+                <h3>Pilih produk</h3>
+                <p>Buka katalog dan temukan jenis batik yang Anda inginkan.</p>
+                <Link to="/katalog">Buka katalog <span aria-hidden="true">→</span></Link>
+              </article>
+              <article className="home-landing-step-card home-landing-step-card--selection">
+                <span className="home-landing-step-number">02</span>
+                <span className="home-landing-step-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" focusable="false"><path d="M4 7h16M7 4v6M17 4v6M5 13h14v7H5z" /><path d="M9 16h6" /></svg>
+                </span>
+                <h3>Tentukan pilihan</h3>
+                <p>Pilih motif, ukuran, dan jumlah sesuai stok yang tersedia.</p>
+                <Link to="/pesan">Pilih detail pesanan <span aria-hidden="true">→</span></Link>
+              </article>
+              <article className="home-landing-step-card home-landing-step-card--cart">
+                <span className="home-landing-step-number">03</span>
+                <span className="home-landing-step-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" focusable="false"><path d="M3 4h2l2.1 10.2a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 1.9-1.4L21 8H6" /><circle cx="10" cy="20" r="1.2" /><circle cx="18" cy="20" r="1.2" /></svg>
+                </span>
+                <h3>Periksa keranjang</h3>
+                <p>Periksa kembali pilihan Anda sebelum melanjutkan pemesanan.</p>
+                <Link to="/keranjang">Lihat keranjang <span aria-hidden="true">→</span></Link>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section className="home-landing-contact-wrap" aria-label="Hubungi admin dan lokasi Ononan Batik">
+          <div className="home-landing-container">
+            <div className="home-landing-section-heading home-landing-contact-heading">
+              <div>
+                <p className="home-landing-eyebrow">KAMI SIAP MEMBANTU</p>
+                <h2>Butuh bantuan atau ingin berkunjung?</h2>
+                <p>Hubungi admin untuk informasi pesanan, atau temukan lokasi toko Ononan Batik.</p>
+              </div>
+            </div>
+
+            <div className="home-landing-contact-grid">
+              <article className="home-landing-contact-card home-landing-contact-card--whatsapp">
+                <p className="home-landing-contact-kicker">HUBUNGI ADMIN</p>
+                <h3>Sudah memesan?</h3>
+                <p className="home-landing-contact-description">
+                  Jika Anda sudah memesan dan ingin menanyakan status atau detail pesanan,
+                  silakan hubungi admin Ononan Batik melalui WhatsApp.
+                </p>
+                <a
+                  className="home-landing-whatsapp-button"
+                  href={getWhatsAppOrderUrl(
+                    businessProfile.whatsapp_number,
+                    'Halo Admin Ononan Batik, saya sudah melakukan pemesanan dan ingin menanyakan detail pesanan saya.',
+                  ) || undefined}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`Hubungi admin Ononan Batik melalui WhatsApp ${businessProfile.whatsapp_display}`}
+                >
+                  <SocialIcon type="whatsapp" />
+                  <span className="home-landing-whatsapp-copy">
+                    <strong>Hubungi Admin via WhatsApp</strong>
+                    <small>{businessProfile.whatsapp_display}</small>
+                  </span>
+                  <span className="home-landing-contact-arrow" aria-hidden="true">↗</span>
+                </a>
+              </article>
+
+              <article className="home-landing-contact-card home-landing-contact-card--location">
+                <p className="home-landing-contact-kicker">LOKASI TOKO</p>
+                <h3>Ingin datang langsung ke Ononan Batik?</h3>
+                <p className="home-landing-contact-description">Silakan kunjungi kami di alamat berikut:</p>
+                <address>{businessProfile.address || DEFAULT_PUBLIC_BUSINESS_PROFILE.address}</address>
+                {safeGoogleMapsUrl(businessProfile.google_maps_url) ? (
+                  <a
+                    className="home-landing-map-button"
+                    href={safeGoogleMapsUrl(businessProfile.google_maps_url)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+                      <circle cx="12" cy="10" r="2.5" />
+                    </svg>
+                    <span>Lihat lokasi di Google Maps</span>
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                ) : (
+                  <span className="home-landing-map-unavailable">Tautan lokasi belum diatur.</span>
+                )}
+              </article>
+            </div>
+          </div>
+        </section>
+
+      </section>
+
       <SiteFooter />
     </div>
   )
 }
-
 function PageLayout({ children }: { children: ReactNode }) {
   return (
     <div className="site-page">

@@ -2959,3 +2959,1111 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* ==========================================================
+   LANDING PAGE BERANDA — section tambahan di bawah hero.
+   Seluruh aturan dibatasi ke .home-landing-sections agar
+   tidak mengubah halaman pelanggan maupun admin lainnya.
+   ========================================================== */
+.home-landing-sections {
+  width: 100%;
+  overflow: hidden;
+  background: #f7f2eb;
+  color: #33241b;
+}
+
+.home-landing-container {
+  width: min(1240px, calc(100% - clamp(40px, 9vw, 144px)));
+  margin-inline: auto;
+}
+
+.home-landing-story {
+  display: grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr);
+  align-items: center;
+  gap: clamp(38px, 7vw, 100px);
+  padding-block: clamp(76px, 9vw, 126px);
+}
+
+.home-landing-story-media {
+  position: relative;
+  min-height: 440px;
+  overflow: hidden;
+  background: #dfd0c0;
+}
+
+.home-landing-story-media::after {
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(180deg, transparent, rgba(37, 24, 17, .48));
+  content: "";
+  pointer-events: none;
+}
+
+.home-landing-story-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 440px;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 700ms ease;
+}
+
+.home-landing-story-media:hover img {
+  transform: scale(1.035);
+}
+
+.home-landing-image-note {
+  position: absolute;
+  z-index: 1;
+  right: 22px;
+  bottom: 20px;
+  left: 22px;
+  color: #fffaf4;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .19em;
+}
+
+.home-landing-story-copy {
+  max-width: 520px;
+  padding-block: 20px;
+}
+
+.home-landing-eyebrow {
+  margin: 0 0 17px;
+  color: #98704e;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .2em;
+  line-height: 1.6;
+}
+
+.home-landing-story-copy h2,
+.home-landing-section-heading h2,
+.home-landing-final-cta h2 {
+  margin: 0;
+  color: #2b1b13;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(34px, 4.2vw, 54px);
+  font-weight: 400;
+  letter-spacing: -.035em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.home-landing-story-copy > p:not(.home-landing-eyebrow) {
+  margin: 22px 0 0;
+  color: #78695d;
+  font-size: 15px;
+  line-height: 1.95;
+}
+
+.home-landing-text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 27px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid #9b7858;
+  color: #5c3d29;
+  font-size: 13px;
+  font-weight: 700;
+  transition: color 160ms ease, gap 160ms ease;
+}
+
+.home-landing-text-link:hover {
+  gap: 17px;
+  color: #9a6738;
+}
+
+.home-landing-categories-wrap {
+  padding-block: clamp(72px, 8vw, 106px);
+  background: #eee5da;
+}
+
+.home-landing-section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 30px;
+  margin-bottom: 34px;
+}
+
+.home-landing-section-heading > div {
+  max-width: 650px;
+}
+
+.home-landing-section-heading h2 {
+  font-size: clamp(32px, 3.8vw, 47px);
+}
+
+.home-landing-section-heading > div > p:not(.home-landing-eyebrow) {
+  margin: 14px 0 0;
+  color: #78695d;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.home-landing-section-heading > .home-landing-text-button {
+  flex: 0 0 auto;
+  margin: 0 0 5px;
+}
+
+.home-landing-category-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.home-landing-category-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(103, 75, 52, .16);
+  background: #fffaf4;
+  color: inherit;
+  transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+}
+
+.home-landing-category-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(103, 75, 52, .38);
+  box-shadow: 0 18px 38px rgba(57, 37, 23, .09);
+}
+
+.home-landing-category-image {
+  position: relative;
+  aspect-ratio: 1.48 / 1;
+  overflow: hidden;
+  background: #d7c5b1;
+}
+
+.home-landing-category-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 500ms ease;
+}
+
+.home-landing-category-card:hover .home-landing-category-image img {
+  transform: scale(1.045);
+}
+
+.home-landing-category-placeholder {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  background: linear-gradient(135deg, #c7ae94, #6b4a34);
+  color: #fffaf4;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 20px;
+  letter-spacing: .12em;
+}
+
+.home-landing-category-number {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid rgba(255, 250, 244, .6);
+  background: rgba(37, 24, 17, .64);
+  color: #fffaf4;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+
+.home-landing-category-content {
+  display: flex;
+  min-height: 94px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 19px 20px;
+}
+
+.home-landing-category-content h3 {
+  margin: 0;
+  color: #302017;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 23px;
+  font-weight: 400;
+}
+
+.home-landing-category-content p {
+  margin: 7px 0 0;
+  color: #89796b;
+  font-size: 11px;
+}
+
+.home-landing-round-arrow {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border: 1px solid #d9c6b2;
+  border-radius: 50%;
+  color: #62432e;
+  font-size: 17px;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.home-landing-category-card:hover .home-landing-round-arrow {
+  background: #62432e;
+  color: #fffaf4;
+}
+
+.home-landing-empty-category {
+  display: flex;
+  min-height: 120px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 25px 28px;
+  border: 1px solid #ddcbbb;
+  background: #fffaf4;
+  color: #78695d;
+}
+
+.home-landing-empty-category p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.home-landing-empty-category .home-landing-text-button {
+  margin: 0;
+}
+
+.home-landing-featured {
+  padding-block: clamp(72px, 8vw, 108px);
+}
+
+.home-landing-product-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.home-landing-product-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  border: 1px solid #e3d6c9;
+  background: #fffaf4;
+}
+
+.home-landing-product-image {
+  display: block;
+  aspect-ratio: 1.35 / 1;
+  overflow: hidden;
+  background: #e2d3c3;
+}
+
+.home-landing-product-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 500ms ease;
+}
+
+.home-landing-product-image:hover img {
+  transform: scale(1.04);
+}
+
+.home-landing-product-image > span {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  color: #77563d;
+  font-family: Georgia, "Times New Roman", serif;
+  letter-spacing: .12em;
+}
+
+.home-landing-product-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 22px;
+}
+
+.home-landing-product-category {
+  margin: 0 0 10px;
+  color: #9a7654;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+
+.home-landing-product-copy h3 {
+  margin: 0;
+  color: #2b1b13;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 25px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.home-landing-product-description {
+  display: -webkit-box;
+  min-height: 48px;
+  overflow: hidden;
+  margin: 12px 0 20px;
+  color: #867668;
+  font-size: 12px;
+  line-height: 1.8;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.home-landing-product-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 15px;
+  border-top: 1px solid #eadfd4;
+}
+
+.home-landing-product-bottom strong {
+  color: #4c3323;
+  font-size: 13px;
+}
+
+.home-landing-product-bottom a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #765237;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.home-landing-howto-wrap {
+  padding-block: clamp(72px, 8vw, 106px);
+  background: #2b1b13;
+  color: #fffaf4;
+}
+
+.home-landing-howto-heading h2 {
+  color: #fffaf4;
+}
+
+.home-landing-howto-heading > div > p:not(.home-landing-eyebrow) {
+  color: rgba(255, 250, 244, .68);
+}
+
+.home-landing-howto-heading .home-landing-eyebrow {
+  color: #c5a27f;
+}
+
+.home-landing-howto-heading > .home-landing-featured-button--dark {
+  border-color: #9d7957;
+  background: rgba(255, 250, 244, .07);
+  color: #ead5bf;
+}
+
+.home-landing-howto-heading > .home-landing-featured-button--dark:hover {
+  border-color: #c5a27f;
+  background: rgba(255, 250, 244, .14);
+  color: #fffaf4;
+}
+
+.home-landing-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  border-top: 1px solid rgba(255, 250, 244, .2);
+  border-bottom: 1px solid rgba(255, 250, 244, .2);
+}
+
+.home-landing-step-card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  min-height: 390px;
+  padding: 30px clamp(20px, 3vw, 38px) 32px;
+  overflow: hidden;
+  border-right: 1px solid rgba(255, 250, 244, .2);
+  background-color: #2b1b13;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.home-landing-step-card::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  background: linear-gradient(180deg, rgba(31, 18, 11, .38) 0%, rgba(31, 18, 11, .76) 52%, rgba(31, 18, 11, .94) 100%);
+}
+
+.home-landing-step-card--catalog {
+  background-image: url('/images/landing-order-catalog.webp');
+}
+
+.home-landing-step-card--selection {
+  background-image: url('/images/landing-order-selection.webp');
+}
+
+.home-landing-step-card--cart {
+  background-image: url('/images/landing-order-cart.webp');
+}
+
+.home-landing-step-card:first-child {
+  padding-left: 0;
+}
+
+.home-landing-step-card:last-child {
+  padding-right: 0;
+  border-right: 0;
+}
+
+.home-landing-step-number {
+  position: relative;
+  z-index: 1;
+  color: #e2bd91;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 16px;
+}
+
+.home-landing-step-icon {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: 0 0 58px;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  box-sizing: border-box;
+  margin-top: 20px;
+  padding: 0;
+  border: 1px solid rgba(214, 185, 156, .72);
+  border-radius: 50%;
+  color: #f0cfaa;
+  font-size: 25px;
+  line-height: 1;
+  text-align: center;
+}
+
+.home-landing-step-card h3 {
+  position: relative;
+  z-index: 1;
+  margin: 18px 0 8px;
+  color: #fffaf4;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 24px;
+  font-weight: 400;
+}
+
+.home-landing-step-card p {
+  position: relative;
+  z-index: 1;
+  max-width: 290px;
+  min-height: 44px;
+  margin: 0;
+  color: rgba(255, 250, 244, .67);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.home-landing-step-card a {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 19px;
+  color: #e4c5a3;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.home-landing-final-cta {
+  padding-block: clamp(58px, 7vw, 88px);
+  background: #e9dfd3;
+}
+
+.home-landing-final-cta-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+}
+
+.home-landing-final-cta h2 {
+  max-width: 620px;
+  font-size: clamp(32px, 4vw, 48px);
+}
+
+.home-landing-final-cta p:not(.home-landing-eyebrow) {
+  margin: 13px 0 0;
+  color: #776759;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.home-landing-cta-button {
+  display: inline-flex;
+  min-height: 52px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 0 23px;
+  background: #503321;
+  color: #fffaf4;
+  font-size: 12px;
+  font-weight: 700;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.home-landing-cta-button:hover {
+  transform: translateY(-2px);
+  background: #6a4931;
+}
+
+@media (max-width: 900px) {
+  .home-landing-story {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 34px;
+  }
+
+  .home-landing-story-media,
+  .home-landing-story-media img {
+    min-height: 360px;
+  }
+
+  .home-landing-category-grid,
+  .home-landing-product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .home-landing-container {
+    width: calc(100% - 36px);
+  }
+
+  .home-landing-story {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    padding-block: 54px;
+  }
+
+  .home-landing-story-media,
+  .home-landing-story-media img {
+    min-height: 0;
+    aspect-ratio: 1.18 / 1;
+  }
+
+  .home-landing-story-copy {
+    max-width: none;
+    padding: 0;
+  }
+
+  .home-landing-story-copy h2,
+  .home-landing-section-heading h2,
+  .home-landing-final-cta h2 {
+    font-size: clamp(30px, 8vw, 39px);
+  }
+
+  .home-landing-story-copy > p:not(.home-landing-eyebrow) {
+    margin-top: 15px;
+    font-size: 13px;
+  }
+
+  .home-landing-categories-wrap,
+  .home-landing-featured,
+  .home-landing-howto-wrap {
+    padding-block: 54px;
+  }
+
+  .home-landing-section-heading {
+    display: block;
+    margin-bottom: 24px;
+  }
+
+  .home-landing-section-heading > .home-landing-text-button {
+    margin-top: 19px;
+  }
+
+  .home-landing-section-heading > div > p:not(.home-landing-eyebrow) {
+    font-size: 13px;
+  }
+
+  .home-landing-category-grid,
+  .home-landing-product-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 15px;
+  }
+
+  .home-landing-category-image {
+    aspect-ratio: 1.65 / 1;
+  }
+
+  .home-landing-category-content {
+    min-height: 82px;
+    padding: 16px;
+  }
+
+  .home-landing-product-image {
+    aspect-ratio: 1.55 / 1;
+  }
+
+  .home-landing-product-copy {
+    padding: 18px;
+  }
+
+  .home-landing-empty-category {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .home-landing-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-landing-step-card,
+  .home-landing-step-card:first-child,
+  .home-landing-step-card:last-child {
+    min-height: 330px;
+    padding: 24px 20px;
+    border-right: 0;
+    border-bottom: 1px solid rgba(255, 250, 244, .2);
+  }
+
+  .home-landing-step-card:last-child {
+    border-bottom: 0;
+  }
+
+  .home-landing-step-card::before {
+    background: linear-gradient(180deg, rgba(31, 18, 11, .30) 0%, rgba(31, 18, 11, .72) 48%, rgba(31, 18, 11, .94) 100%);
+  }
+
+  .home-landing-step-icon {
+    margin-top: 13px;
+    place-items: center;
+    line-height: 1;
+  }
+
+  .home-landing-step-card h3 {
+    margin-top: 13px;
+    font-size: 22px;
+  }
+
+  .home-landing-step-card p {
+    min-height: 0;
+  }
+
+  .home-landing-final-cta {
+    padding-block: 48px;
+  }
+
+  .home-landing-final-cta-inner {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .home-landing-cta-button {
+    width: 100%;
+  }
+
+  /* Give room for the existing fixed mobile navigation without changing it. */
+  .home-landing-final-cta {
+    padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-landing-story-media img,
+  .home-landing-category-card,
+  .home-landing-category-image img,
+  .home-landing-text-link,
+  .home-landing-text-button,
+  .home-landing-cta-button {
+    transition: none;
+  }
+}
+
+
+/* ==========================================================
+   LANDING PAGE REFINEMENT — CARD BACKGROUNDS, ICON ALIGNMENT,
+   CATEGORY COPY, ADMIN WHATSAPP AND STORE LOCATION.
+   Scoped only to the Beranda landing page.
+   ========================================================== */
+.home-landing-category-content {
+  min-height: 132px;
+  align-items: center;
+}
+
+.home-landing-category-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.home-landing-category-content p {
+  max-width: 34ch;
+  margin-top: 9px;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.home-landing-round-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.home-landing-round-arrow svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Each card receives its own exact WebP background through its modifier class. */
+.home-landing-step-card--catalog {
+  background-image: url('/images/landing-order-catalog.webp');
+}
+
+.home-landing-step-card--selection {
+  background-image: url('/images/landing-order-selection.webp');
+}
+
+.home-landing-step-card--cart {
+  background-image: url('/images/landing-order-cart.webp');
+}
+
+.home-landing-step-icon {
+  display: flex;
+  width: 58px;
+  height: 58px;
+  min-width: 58px;
+  min-height: 58px;
+  flex: 0 0 58px;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0;
+  line-height: 0;
+  text-align: center;
+}
+
+.home-landing-step-icon svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  margin: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.home-landing-contact-wrap {
+  padding-block: clamp(64px, 7vw, 92px);
+  background: #f7f2eb;
+  color: #33241b;
+}
+
+.home-landing-contact-heading {
+  margin-bottom: 28px;
+}
+
+.home-landing-contact-heading h2 {
+  max-width: 760px;
+}
+
+.home-landing-contact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.home-landing-contact-card {
+  display: flex;
+  min-width: 0;
+  min-height: 270px;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(22px, 3vw, 34px);
+  border: 1px solid rgba(103, 75, 52, .18);
+  background: #fffaf4;
+}
+
+.home-landing-contact-kicker {
+  margin: 0 0 13px;
+  color: #98704e;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .18em;
+}
+
+.home-landing-contact-card h3 {
+  margin: 0;
+  color: #302017;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(24px, 2.5vw, 31px);
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.home-landing-contact-description {
+  max-width: 52ch;
+  margin: 12px 0 20px;
+  color: #78695d;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.home-landing-whatsapp-button {
+  display: flex;
+  width: 100%;
+  min-height: 66px;
+  align-items: center;
+  gap: 15px;
+  margin-top: auto;
+  padding: 12px 17px;
+  border-radius: 7px;
+  background: #1f9d55;
+  color: #fff;
+  text-decoration: none;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.home-landing-whatsapp-button:hover {
+  transform: translateY(-2px);
+  background: #188448;
+}
+
+.home-landing-whatsapp-button > svg {
+  display: block;
+  width: 31px;
+  height: 31px;
+  flex: 0 0 31px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.home-landing-whatsapp-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.home-landing-whatsapp-copy strong {
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.home-landing-whatsapp-copy small {
+  color: rgba(255, 255, 255, .82);
+  font-size: 11px;
+}
+
+.home-landing-contact-arrow {
+  flex: 0 0 auto;
+  font-size: 18px;
+}
+
+.home-landing-contact-card address {
+  margin: 0 0 18px;
+  color: #5e4a3a;
+  font-size: 13px;
+  font-style: normal;
+  line-height: 1.8;
+}
+
+.home-landing-map-button {
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: auto;
+  padding: 0 17px;
+  border: 1px solid #b99a7b;
+  background: #f7f0e8;
+  color: #5c3d29;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.home-landing-map-button:hover {
+  border-color: #765238;
+  background: #efe2d4;
+}
+
+.home-landing-map-button svg {
+  display: block;
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.home-landing-map-unavailable {
+  margin-top: auto;
+  color: #947e6b;
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .home-landing-category-content {
+    min-height: 116px;
+  }
+
+  .home-landing-category-content p {
+    font-size: 11px;
+  }
+
+  .home-landing-contact-wrap {
+    padding-block: 54px;
+  }
+
+  .home-landing-contact-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .home-landing-contact-card {
+    min-height: 0;
+    padding: 22px 18px;
+  }
+
+  .home-landing-whatsapp-button {
+    min-height: 62px;
+    gap: 12px;
+    padding-inline: 14px;
+  }
+}
+
+
+.home-landing-featured-button {
+  display: inline-flex;
+  min-height: 43px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  margin: 0 0 5px;
+  padding: 0 17px;
+  border: 1px solid #b99a7b;
+  background: #fffaf4;
+  color: #5c3d29;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.home-landing-featured-button:hover {
+  transform: translateY(-1px);
+  border-color: #765238;
+  background: #efe2d4;
+}
+
+@media (max-width: 640px) {
+  .home-landing-featured-button {
+    min-height: 42px;
+    margin-top: 18px;
+    padding-inline: 15px;
+  }
+}
+
+
+/* Landing-page CTA links share the same compact button treatment. */
+.home-landing-text-button {
+  margin-top: 25px;
+  text-decoration: none;
+}
+
+.home-landing-empty-category .home-landing-text-button {
+  margin-top: 0;
+}
+
+/* The catalogue phone sits slightly right of center in its source image. */
+.home-landing-step-card--catalog {
+  background-position: 62% center;
+}
+
+/* Shared customer header: stay fixed on every public customer page on desktop.
+   SiteHeader is rendered by HomePage and the shared PageLayout, so this covers
+   landing, explore, profile, catalog, best-seller, order, cart, tracking,
+   customer history, and not-found pages. Admin uses its separate sidebar.
+   Keep the existing expandable pill interactions and all mobile rules unchanged. */
+@media (min-width: 761px) {
+  .site-header {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 1000;
+  }
+}
+
+/* FINAL FIX: customer floating pill stays fixed while scrolling on ALL desktop pages.
+   This deliberately overrides the more-specific absolute header selectors above.
+   Mobile navigation and its open/close behavior remain unchanged. */
+@media (min-width: 761px) {
+  .home-screen > .site-header,
+  .site-page > .site-header {
+    position: fixed !important;
+    top: 12px;
+    right: 0;
+    bottom: auto;
+    left: 0;
+    z-index: 1000;
+    display: flex;
+    width: 100%;
+    align-items: flex-start;
+    justify-content: center;
+    margin: 0;
+    padding: 0 16px;
+    border: 0;
+    background: transparent !important;
+    pointer-events: none;
+  }
+
+  .home-screen > .site-header .header-inner,
+  .site-page > .site-header .header-inner {
+    margin-inline: auto;
+    pointer-events: auto;
+  }
+}
