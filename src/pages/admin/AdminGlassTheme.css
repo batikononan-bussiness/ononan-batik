@@ -1,0 +1,584 @@
+/* ==========================================================================
+   Ononan Batik Admin — Warm Heritage Glassmorphism Theme
+   Visual-only polish: refined typography, harmonious warm batik palette,
+   frosted glass cards, soft geometry, and smooth micro-interactions.
+   Strictly scoped to .admin-shell & .admin-login-layout.
+   ========================================================================== */
+
+.admin-shell,
+.admin-login-layout {
+  --admin-font-sans: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --admin-font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
+
+  --admin-brown-950: #261912;
+  --admin-brown-900: #38251a;
+  --admin-brown-800: #523727;
+  --admin-brown-700: #6b4a34;
+  --admin-brown-600: #876246;
+  --admin-cream: #f5ede3;
+  --admin-ivory: #fffaf4;
+  --admin-line: rgba(154, 122, 94, 0.24);
+  --admin-muted: #7e6d5f;
+
+  --admin-glass-bg: rgba(255, 250, 244, 0.68);
+  --admin-glass-bg-strong: rgba(255, 251, 246, 0.8);
+  --admin-glass-bg-soft: rgba(255, 251, 246, 0.56);
+  --admin-glass-border: rgba(255, 255, 255, 0.78);
+  --admin-glass-outline: rgba(156, 124, 96, 0.22);
+  --admin-glass-shadow:
+    0 12px 32px -12px rgba(48, 30, 19, 0.1),
+    0 2px 6px -1px rgba(48, 30, 19, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --admin-glass-shadow-hover:
+    0 18px 38px -14px rgba(48, 30, 19, 0.14),
+    0 4px 10px -2px rgba(48, 30, 19, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+
+  font-family: var(--admin-font-sans);
+  color: var(--admin-brown-950);
+  background-color: #f3eae0;
+  background-image:
+    radial-gradient(ellipse 68% 52% at 14% 8%, rgba(224, 187, 148, 0.34), transparent 62%),
+    radial-gradient(ellipse 56% 48% at 88% 12%, rgba(196, 152, 112, 0.24), transparent 58%),
+    radial-gradient(ellipse 62% 55% at 76% 86%, rgba(235, 206, 174, 0.36), transparent 64%),
+    radial-gradient(ellipse 50% 44% at 22% 84%, rgba(182, 138, 100, 0.18), transparent 60%),
+    linear-gradient(155deg, #f8f2ea 0%, #f1e6d8 52%, #f6eee4 100%);
+  background-attachment: fixed;
+}
+
+/* Typography refinement */
+.admin-shell h1,
+.admin-login-layout h1 {
+  font-family: var(--admin-font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--admin-brown-950);
+}
+
+.admin-shell h2,
+.admin-login-layout h2,
+.admin-shell .admin-inventory-heading h3,
+.admin-shell .admin-empty-state h3,
+.admin-shell .admin-context-empty-content h3,
+.admin-shell .aonline-shipping-form h3,
+.admin-shell .aonline-reject-form h3 {
+  font-family: var(--admin-font-display);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.admin-shell .admin-eyebrow,
+.admin-login-layout .admin-eyebrow {
+  font-family: var(--admin-font-sans);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--admin-brown-600);
+}
+
+/* Topbar & User chip */
+.admin-shell .admin-user {
+  padding: 7px 14px 7px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--admin-glass-border);
+  outline: 1px solid var(--admin-glass-outline);
+  background: var(--admin-glass-bg);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: var(--admin-glass-shadow);
+}
+
+.admin-shell .admin-user-avatar {
+  border-radius: 50%;
+  border: 1px solid rgba(255, 236, 214, 0.35);
+  background: linear-gradient(135deg, #60422f 0%, #3a261a 100%);
+  font-family: var(--admin-font-display);
+  font-weight: 600;
+  box-shadow: 0 4px 10px rgba(48, 30, 19, 0.2);
+}
+
+.admin-shell .admin-back-link,
+.admin-login-layout .admin-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 15px;
+  border-radius: 999px;
+  border: 1px solid var(--admin-glass-border);
+  outline: 1px solid var(--admin-glass-outline);
+  background: var(--admin-glass-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--admin-brown-800);
+  font-size: 12px;
+  font-weight: 600;
+  transition: background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.admin-shell .admin-back-link:hover,
+.admin-login-layout .admin-back-link:hover {
+  background: rgba(255, 250, 244, 0.9);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px -8px rgba(48, 30, 19, 0.16);
+}
+
+/* Desktop Sidebar — Warm Deep Espresso Glass */
+.admin-shell .admin-sidebar {
+  background: linear-gradient(180deg, rgba(39, 25, 17, 0.96) 0%, rgba(28, 18, 12, 0.98) 100%);
+  border-right: 1px solid rgba(226, 198, 168, 0.16);
+  box-shadow: 8px 0 32px -12px rgba(24, 14, 8, 0.28);
+}
+
+.admin-shell .admin-nav-item {
+  border-radius: 12px;
+  padding: 0 13px;
+  font-size: 12.5px;
+  font-weight: 500;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    transform 160ms ease;
+}
+
+.admin-shell .admin-sidebar-group .admin-nav-item:hover,
+.admin-shell .admin-sidebar-bottom .admin-nav-item:hover {
+  border-color: rgba(226, 198, 168, 0.22);
+  background: rgba(255, 238, 220, 0.08);
+  color: #fff8f0;
+}
+
+.admin-shell .admin-nav-item.active,
+.admin-shell .admin-sidebar-group .admin-nav-item.active:hover,
+.admin-shell .admin-sidebar-bottom .admin-nav-item.active:hover {
+  border-color: rgba(226, 198, 168, 0.34);
+  background: linear-gradient(135deg, rgba(116, 82, 57, 0.72), rgba(78, 52, 36, 0.78));
+  color: #fffaf4;
+  font-weight: 600;
+  box-shadow:
+    0 6px 16px -6px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 240, 224, 0.18);
+}
+
+.admin-shell .admin-logout-button {
+  border-radius: 12px;
+  border-color: rgba(226, 198, 168, 0.24);
+  background: rgba(255, 240, 224, 0.05);
+  font-weight: 600;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.admin-shell .admin-logout-button:hover {
+  border-color: rgba(226, 198, 168, 0.42);
+  background: rgba(255, 240, 224, 0.12);
+}
+
+/* Dark Glass Welcome Hero */
+.admin-shell .admin-welcome {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  border: 1px solid rgba(238, 212, 184, 0.28);
+  background:
+    radial-gradient(circle at 88% 18%, rgba(224, 180, 134, 0.22), transparent 46%),
+    linear-gradient(135deg, rgba(64, 42, 29, 0.94) 0%, rgba(92, 62, 43, 0.88) 100%);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  box-shadow:
+    0 18px 40px -18px rgba(38, 25, 18, 0.42),
+    inset 0 1px 0 rgba(255, 240, 224, 0.22);
+}
+
+.admin-shell .admin-welcome h2 {
+  color: #fffaf4;
+}
+
+.admin-shell .admin-welcome p:last-child {
+  color: rgba(247, 236, 224, 0.88);
+  font-size: 13px;
+}
+
+/* Primary Glassmorphism Panels & Cards ("kotak balok" -> frosted glass) */
+.admin-shell .admin-management-card,
+.admin-shell .admin-report-panel,
+.admin-shell .admin-next-panel,
+.admin-shell .admin-settings-card,
+.admin-shell .admin-storage-section,
+.admin-shell .admin-stock-alert-panel,
+.admin-shell .admin-context-empty {
+  border-radius: 20px;
+  border: 1px solid var(--admin-glass-border);
+  outline: 1px solid var(--admin-glass-outline);
+  background: var(--admin-glass-bg);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  box-shadow: var(--admin-glass-shadow);
+}
+
+/* KPI / Summary Glass Cards */
+.admin-shell .admin-stat-card,
+.admin-shell .admin-report-summary-card,
+.admin-shell .admin-storage-metric-card,
+.admin-shell .admin-storage-tool-card,
+.admin-shell .admin-storage-safety-card {
+  border-radius: 18px;
+  border: 1px solid var(--admin-glass-border);
+  outline: 1px solid var(--admin-glass-outline);
+  background: var(--admin-glass-bg-strong);
+  backdrop-filter: blur(16px) saturate(145%);
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+  box-shadow: var(--admin-glass-shadow);
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms ease,
+    border-color 220ms ease,
+    background-color 220ms ease;
+}
+
+.admin-shell .admin-stat-card:hover,
+.admin-shell .admin-report-summary-card:hover,
+.admin-shell .admin-storage-metric-card:hover {
+  transform: translateY(-2px);
+  background: rgba(255, 252, 248, 0.88);
+  box-shadow: var(--admin-glass-shadow-hover);
+}
+
+.admin-shell .admin-stat-card strong,
+.admin-shell .admin-report-summary-card strong,
+.admin-shell .admin-storage-metric-value {
+  font-family: var(--admin-font-sans);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Expand Detail Cards & Nested Glass Items */
+.admin-shell .admin-expand-item {
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  outline: 1px solid rgba(156, 124, 96, 0.2);
+  background: rgba(255, 252, 248, 0.72);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  box-shadow:
+    0 6px 18px -8px rgba(48, 30, 19, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.82);
+}
+
+.admin-shell .admin-expand-item:hover {
+  border-color: rgba(255, 255, 255, 0.92);
+  outline-color: rgba(156, 124, 96, 0.36);
+  background: rgba(255, 252, 248, 0.84);
+}
+
+.admin-shell .admin-expand-item.is-open {
+  border-color: rgba(255, 255, 255, 0.95);
+  outline-color: rgba(135, 98, 70, 0.44);
+  background: rgba(255, 252, 248, 0.9);
+  box-shadow: var(--admin-glass-shadow-hover);
+}
+
+.admin-shell .admin-expand-item.is-excluded {
+  background: rgba(250, 238, 235, 0.78);
+  outline-color: rgba(196, 134, 124, 0.34);
+}
+
+.admin-shell .admin-expand-nested-item {
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  outline: 1px solid rgba(156, 124, 96, 0.18);
+  background: rgba(255, 249, 242, 0.65);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.admin-shell .admin-expand-nested-item.is-open {
+  background: rgba(255, 252, 248, 0.92);
+  outline-color: rgba(135, 98, 70, 0.38);
+}
+
+.admin-shell .admin-expand-thumb {
+  border-radius: 10px;
+}
+
+/* Inner Sub-Cards, POS Cards, Forms & Notices */
+.admin-shell .admin-transaction-product,
+.admin-shell .admin-transaction-checkout,
+.admin-shell .admin-cart-line,
+.admin-shell .admin-restock-form,
+.admin-shell .admin-photo-item,
+.admin-shell .admin-customer-reviews-summary,
+.admin-shell .admin-customer-review-card,
+.admin-shell .admin-stock-alert-row,
+.admin-shell .aonline-shipping-form,
+.admin-shell .aonline-reject-form,
+.admin-shell .aonline-final-total-preview,
+.admin-shell .aonline-rejection-message,
+.admin-shell .aonline-confirmed-message,
+.admin-shell .admin-product-size-template-editor,
+.admin-shell .admin-size-template-note {
+  border-radius: 14px;
+  border-color: rgba(156, 124, 96, 0.24);
+  background: rgba(255, 252, 248, 0.74);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.admin-shell .aonline-shipping-form,
+.admin-shell .admin-restock-form {
+  background: rgba(248, 240, 230, 0.74);
+}
+
+.admin-shell .aonline-reject-form {
+  border-color: rgba(200, 141, 130, 0.36);
+  background: rgba(255, 245, 243, 0.78);
+}
+
+.admin-shell .aonline-confirmed-message {
+  border-color: rgba(164, 194, 158, 0.48);
+  background: rgba(237, 246, 234, 0.8);
+}
+
+.admin-shell .aonline-rejection-message {
+  border-color: rgba(206, 152, 142, 0.45);
+  background: rgba(248, 234, 230, 0.82);
+}
+
+.admin-shell .admin-data-success,
+.admin-shell .admin-data-warning,
+.admin-shell .admin-report-action-message,
+.admin-shell .admin-storage-dashboard-alert,
+.admin-shell .admin-settings-notice {
+  border-radius: 14px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 6px 18px -10px rgba(48, 30, 19, 0.12);
+}
+
+/* Segmented Period Control (Laporan) */
+.admin-shell .admin-report-periods {
+  border-radius: 14px;
+  border: 1px solid var(--admin-glass-border);
+  outline: 1px solid var(--admin-glass-outline);
+  background: var(--admin-glass-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--admin-glass-shadow);
+  padding: 5px;
+}
+
+.admin-shell .admin-report-period-button {
+  border-radius: 10px;
+  font-weight: 600;
+  transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+
+.admin-shell .admin-report-period-button.active {
+  background: linear-gradient(135deg, #563928 0%, #3d271b 100%);
+  border-color: transparent;
+  box-shadow: 0 4px 12px -4px rgba(38, 25, 18, 0.45);
+}
+
+/* Refined Buttons (Soft Corners + Micro-interactions) */
+.admin-shell .admin-action-button,
+.admin-login-layout .admin-login-submit {
+  border-radius: 11px;
+  border: 1px solid rgba(90, 60, 42, 0.3);
+  background: linear-gradient(135deg, #5a3c2a 0%, #3d271b 100%);
+  color: #fffaf4;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow:
+    0 8px 18px -8px rgba(48, 30, 19, 0.45),
+    inset 0 1px 0 rgba(255, 240, 224, 0.22);
+  transition:
+    transform 160ms ease,
+    box-shadow 180ms ease,
+    filter 180ms ease;
+}
+
+.admin-shell .admin-action-button:hover:not(:disabled),
+.admin-login-layout .admin-login-submit:hover:not(:disabled) {
+  background: linear-gradient(135deg, #694732 0%, #482e20 100%);
+  transform: translateY(-1px);
+  box-shadow:
+    0 12px 22px -10px rgba(48, 30, 19, 0.5),
+    inset 0 1px 0 rgba(255, 240, 224, 0.28);
+}
+
+.admin-shell .admin-action-button:active:not(:disabled),
+.admin-login-layout .admin-login-submit:active:not(:disabled) {
+  transform: translateY(0) scale(0.99);
+}
+
+.admin-shell .admin-outline-button,
+.admin-shell .admin-expand-toggle {
+  border-radius: 11px;
+  border: 1px solid rgba(154, 122, 94, 0.34);
+  background: rgba(255, 252, 248, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--admin-brown-800);
+  font-weight: 600;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    transform 160ms ease,
+    box-shadow 180ms ease;
+}
+
+.admin-shell .admin-outline-button:hover:not(:disabled),
+.admin-shell .admin-expand-toggle:hover:not(:disabled) {
+  background: rgba(244, 234, 223, 0.9);
+  border-color: rgba(135, 98, 70, 0.5);
+  box-shadow: 0 4px 12px -6px rgba(48, 30, 19, 0.16);
+}
+
+.admin-shell .admin-expand-toggle[aria-expanded='true'] {
+  border-color: transparent;
+  background: linear-gradient(135deg, #5a3c2a 0%, #3d271b 100%);
+  color: #fffaf4;
+  box-shadow: 0 6px 14px -6px rgba(48, 30, 19, 0.4);
+}
+
+.admin-shell .admin-expand-toggle[aria-expanded='true']:hover {
+  background: linear-gradient(135deg, #694732 0%, #482e20 100%);
+  color: #fffaf4;
+}
+
+/* Soft Rounded Inputs, Selects, Textareas & Search Controls */
+.admin-shell .admin-field input,
+.admin-shell .admin-field select,
+.admin-shell .admin-field textarea,
+.admin-shell .admin-settings-field input,
+.admin-shell .admin-settings-field textarea,
+.admin-shell .admin-report-history-search input,
+.admin-shell .admin-search-control input,
+.admin-login-layout .admin-login-form input {
+  border-radius: 11px;
+  border: 1px solid rgba(154, 122, 94, 0.3);
+  background: rgba(255, 252, 248, 0.84);
+  color: var(--admin-brown-950);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.admin-shell .admin-field input:focus,
+.admin-shell .admin-field select:focus,
+.admin-shell .admin-field textarea:focus,
+.admin-shell .admin-settings-field input:focus,
+.admin-shell .admin-settings-field textarea:focus,
+.admin-shell .admin-report-history-search input:focus,
+.admin-shell .admin-search-control input:focus,
+.admin-login-layout .admin-login-form input:focus {
+  border-color: var(--admin-brown-600);
+  background: rgba(255, 253, 250, 0.96);
+  box-shadow: 0 0 0 3px rgba(135, 98, 70, 0.14);
+}
+
+/* Pills, Badges & Category Tags */
+.admin-shell .admin-status-pill,
+.admin-shell .admin-expand-pill,
+.admin-shell .aonline-status,
+.admin-shell .admin-category-tag,
+.admin-shell .admin-expand-rating-badge,
+.admin-shell .admin-stock-alert-badge,
+.admin-shell .admin-stock-alert-status,
+.admin-shell .admin-size-template-chip {
+  border-radius: 999px;
+}
+
+/* Storage Metric Icon */
+.admin-shell .admin-storage-metric-icon,
+.admin-shell .admin-storage-tool-icon {
+  border-radius: 12px;
+  border-color: rgba(156, 124, 96, 0.25);
+  background: rgba(244, 232, 218, 0.8);
+}
+
+/* Login Page Glass Card */
+.admin-login-layout .admin-login-card {
+  padding: clamp(28px, 4vw, 42px);
+  border-radius: 24px;
+  border: 1px solid var(--admin-glass-border);
+  outline: 1px solid var(--admin-glass-outline);
+  background: var(--admin-glass-bg-strong);
+  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  box-shadow: var(--admin-glass-shadow-hover);
+}
+
+.admin-login-layout .admin-art-caption {
+  border-radius: 999px;
+  background: rgba(37, 24, 17, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Mobile Refinements */
+@media (max-width: 760px) {
+  .admin-shell,
+  .admin-login-layout {
+    background-attachment: scroll;
+  }
+
+  .admin-shell .admin-sidebar {
+    background: rgba(33, 21, 14, 0.9);
+    border-top: 1px solid rgba(235, 208, 180, 0.22);
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+  }
+
+  .admin-shell .admin-mobile-more-menu {
+    background: rgba(38, 24, 16, 0.92);
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+  }
+}
+
+@media (max-width: 680px) {
+  .admin-shell .admin-management-card,
+  .admin-shell .admin-report-panel,
+  .admin-shell .admin-next-panel,
+  .admin-shell .admin-settings-card,
+  .admin-shell .admin-storage-section,
+  .admin-shell .admin-stock-alert-panel {
+    border-radius: 16px;
+  }
+
+  .admin-shell .admin-stat-card,
+  .admin-shell .admin-report-summary-card,
+  .admin-shell .admin-expand-item {
+    border-radius: 14px;
+  }
+
+  .admin-shell .admin-welcome {
+    border-radius: 18px;
+  }
+}
+
+/* Keep receipts clean and ink-friendly when printing */
+@media print {
+  .admin-shell,
+  .admin-shell .admin-management-card,
+  .admin-shell .admin-expand-item,
+  .admin-shell .admin-receipt-print {
+    background: #fff !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell .admin-stat-card,
+  .admin-shell .admin-report-summary-card,
+  .admin-shell .admin-action-button,
+  .admin-shell .admin-outline-button,
+  .admin-shell .admin-expand-toggle,
+  .admin-shell .admin-back-link {
+    transition: none;
+  }
+}

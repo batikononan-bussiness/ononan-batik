@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
 import './Admin.css'
 import './AdminOnlineOrders.css'
+import './AdminExpandDetail.css'
 import AdminSidebar from './AdminSidebar'
 import SearchIcon from '../../components/SearchIcon'
 import AdminEmptySearchState from '../../components/AdminEmptySearchState'
@@ -77,6 +78,7 @@ export default function AdminOnlineOrdersPage() {
   const [shippingDrafts, setShippingDrafts] = useState<Record<string, string>>({})
   const [rejectionDrafts, setRejectionDrafts] = useState<Record<string, string>>({})
   const [printingOrderId, setPrintingOrderId] = useState<string | null>(null)
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null)
 
   const loadOrders = useCallback(async () => {
     try {
@@ -300,7 +302,7 @@ export default function AdminOnlineOrdersPage() {
             onClear={() => setOrderSearch('')}
           />
         ) : (
-          <div className="aonline-order-list">
+          <div className="admin-expand-list aonline-order-list">
             {filteredOrders.map((order) => {
               const state = getOrderState(order)
               const canDecide = order.fulfillment_status === 'awaiting_payment'
@@ -308,63 +310,111 @@ export default function AdminOnlineOrdersPage() {
                 && !order.stock_released_at
               const busy = busyOrder === order.order_number
               const finalTotal = Number(order.subtotal) + Number(shippingDrafts[order.order_number] ?? 0)
+              const isExpanded = expandedOrderId === order.id
+              const firstItem = order.items[0]
+              const extraItemCount = Math.max(0, order.items.length - 1)
+              const totalUnits = order.items.reduce((sum, item) => sum + Number(item.quantity || 0), 0)
+              const productSummary = firstItem
+                ? `${firstItem.product_name_snapshot}${extraItemCount > 0 ? ` (+${extraItemCount} lainnya)` : ''} · ${totalUnits} unit`
+                : 'Belum ada item'
+              const priceSummary = order.payment_status === 'paid'
+                ? rupiah(order.total_amount)
+                : `${rupiah(order.subtotal)} + ongkir`
+
               return (
-                <article className="admin-management-card aonline-order-card" key={order.id}>
-                  <div className="aonline-card-heading">
-                    <div><p className="admin-eyebrow">PESANAN ONLINE</p><h2>{order.order_number}</h2><p>Dibuat {dateLabel(order.created_at)}</p></div>
-                    <div className="aonline-statuses">
-                      <span className={`aonline-status ${state.tone}`}>{state.label}</span>
-                      <span className="aonline-status neutral">{order.payment_status === 'paid' ? 'Lunas' : order.fulfillment_status === 'cancelled' ? 'Tidak dihitung sebagai penjualan' : 'Belum final'}</span>
-                    </div>
-                  </div>
-
-                  <div className="aonline-print-actions admin-print-hide">
-                    <button type="button" className="admin-outline-button" onClick={() => setPrintingOrderId(order.id)} disabled={printingOrderId !== null}>Cetak Struk / Simpan PDF</button>
-                    <span>Gunakan untuk menyertakan rincian pesanan pada paket.</span>
-                  </div>
-
-                  <div className="aonline-customer-grid">
-                    <div><span>Pelanggan</span><strong>{order.customer_name}</strong></div>
-                    <div><span>WhatsApp</span><strong>{order.customer_phone || '—'}</strong></div>
-                    {order.stock_reserved_until && !order.stock_released_at && order.payment_status !== 'paid' && (
-                      <div><span>Batas reservasi stok</span><strong>{dateLabel(order.stock_reserved_until)}</strong></div>
-                    )}
-                    {order.stock_released_at && <div><span>Status stok</span><strong>Stok sudah dikembalikan</strong></div>}
-                    <div className="aonline-address"><span>Alamat</span><strong>{order.customer_address || '—'}</strong></div>
-                    {order.notes && <div className="aonline-address"><span>Catatan / ukuran yang diminta</span><strong className="aonline-preserve-lines">{order.notes}</strong></div>}
-                  </div>
-
-                  <div className="aonline-items">
-                    {order.items.map((item) => <div className="aonline-item" key={item.id}><div><strong>{item.product_name_snapshot}</strong><small>{item.variant_name_snapshot || 'Default'}{item.size_name_snapshot ? ` · Ukuran ${item.size_name_snapshot}` : ''}{item.sku_snapshot ? ` · ${item.sku_snapshot}` : ''} · {item.quantity} unit × {rupiah(item.unit_price)}</small></div><strong>{rupiah(item.line_total)}</strong></div>)}
-                  </div>
-
-                  <div className="aonline-totals">
-                    <div><span>Subtotal produk</span><strong>{rupiah(order.subtotal)}</strong></div>
-                    <div><span>Ongkos kirim</span><strong>{order.shipping_confirmed_at ? rupiah(order.shipping_cost) : 'Menunggu ditentukan admin'}</strong></div>
-                    <div className="aonline-total"><span>{order.payment_status === 'paid' ? 'Total akhir (lunas)' : 'Total sementara'}</span><strong>{order.payment_status === 'paid' ? rupiah(order.total_amount) : `${rupiah(order.subtotal)} + ongkir`}</strong></div>
-                  </div>
-
-                  {canDecide && (
-                    <div className="aonline-decision-panel">
-                      <form className="aonline-shipping-form" onSubmit={(event) => void handleConfirmOrder(event, order)}>
-                        <h3>Konfirmasi setelah pembayaran disepakati di WhatsApp</h3>
-                        <p>Isi ongkir sesuai jasa ekspedisi yang dipilih dan pastikan pembayaran sudah diterima. Satu kali konfirmasi akan menandai pembayaran lunas dan status barang sedang diantar.</p>
-                        <label className="admin-field"><span>Ongkos kirim (rupiah) *</span><input type="number" min="0" max="100000000" step="1" value={shippingDrafts[order.order_number] ?? ''} onChange={(event) => setShippingDrafts((current) => ({ ...current, [order.order_number]: event.target.value }))} required disabled={busy} /></label>
-                        <div className="aonline-final-total-preview"><span>Perkiraan total akhir</span><strong>{rupiah(finalTotal)}</strong><small>Subtotal produk + ongkos kirim</small></div>
-                        <button className="admin-action-button" type="submit" disabled={busy}>{busy ? 'Menyimpan...' : 'Konfirmasi Pembayaran & Pesanan'}</button>
-                      </form>
-                      <div className="aonline-reject-form">
-                        <h3>Tolak pesanan</h3>
-                        <label className="admin-field"><span>Alasan penolakan *</span><textarea rows={3} maxLength={500} value={rejectionDrafts[order.order_number] ?? ''} onChange={(event) => setRejectionDrafts((current) => ({ ...current, [order.order_number]: event.target.value }))} placeholder="Stok habis atau pembayaran belum dapat disepakati." disabled={busy} required /></label>
-                        <button type="button" className="admin-outline-button aonline-reject-button" disabled={busy} onClick={() => void handleRejectOrder(order)}>{busy ? 'Memproses...' : 'Tolak Pesanan'}</button>
+                <article className={`admin-expand-item aonline-order-card ${isExpanded ? 'is-open' : ''}`} key={order.id}>
+                  <div className="admin-expand-summary admin-print-hide">
+                    <div className="admin-expand-summary-main">
+                      <div className="admin-expand-primary">
+                        <div className="admin-expand-title-row">
+                          <span className="admin-expand-title">{order.order_number}</span>
+                          <span className={`admin-expand-pill ${state.tone}`}>{state.label}</span>
+                        </div>
+                        <span className="admin-expand-subtitle">{order.customer_name} · {productSummary}</span>
+                      </div>
+                      <div className="admin-expand-meta">
+                        <span className="admin-expand-price">{priceSummary}</span>
                       </div>
                     </div>
-                  )}
+                    <button
+                      type="button"
+                      className="admin-expand-toggle"
+                      aria-expanded={isExpanded}
+                      aria-controls={`online-order-detail-${order.id}`}
+                      onClick={() => setExpandedOrderId((current) => (current === order.id ? null : order.id))}
+                    >
+                      <span>{isExpanded ? 'Tutup Detail' : 'Lihat Detail'}</span>
+                      <svg className="admin-expand-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M5 7.5L10 12.5L15 7.5" />
+                      </svg>
+                    </button>
+                  </div>
 
-                  {order.rejection_reason && <div className="aonline-rejection-message"><strong>Alasan penolakan</strong><p>{order.rejection_reason}</p></div>}
-                  {order.fulfillment_status === 'cancelled' && !order.rejection_reason && <div className="aonline-warning">Pesanan dibatalkan pelanggan. Stok reservasi dikembalikan dan pesanan ini tidak masuk perhitungan penjualan.</div>}
-                  {order.payment_status === 'paid' && order.fulfillment_status === 'shipped' && <div className="aonline-confirmed-message"><strong>✓ Pembayaran dikonfirmasi dan barang sedang diantar.</strong><p>Konfirmasi melalui WhatsApp telah dicatat di website pada {dateLabel(order.shipping_confirmed_at)}.</p></div>}
-                  {order.exclude_from_reports && order.payment_status === 'paid' && <p className="aonline-warning admin-print-hide">Transaksi ini berstatus dikecualikan dari laporan. Riwayat tetap tersimpan.</p>}
+                  <div
+                    id={`online-order-detail-${order.id}`}
+                    className={`admin-expand-panel admin-print-hide ${isExpanded ? 'is-open' : ''}`}
+                    aria-hidden={!isExpanded}
+                  >
+                    <div className="admin-expand-panel-inner">
+                      <div className="admin-expand-body">
+                        <div className="aonline-card-heading">
+                          <div><p className="admin-eyebrow">PESANAN ONLINE</p><h2>{order.order_number}</h2><p>Dibuat {dateLabel(order.created_at)}</p></div>
+                          <div className="aonline-statuses">
+                            <span className={`aonline-status ${state.tone}`}>{state.label}</span>
+                            <span className="aonline-status neutral">{order.payment_status === 'paid' ? 'Lunas' : order.fulfillment_status === 'cancelled' ? 'Tidak dihitung sebagai penjualan' : 'Belum final'}</span>
+                          </div>
+                        </div>
+
+                        <div className="aonline-print-actions admin-print-hide">
+                          <button type="button" className="admin-outline-button" onClick={() => setPrintingOrderId(order.id)} disabled={printingOrderId !== null}>Cetak Struk / Simpan PDF</button>
+                          <span>Gunakan untuk menyertakan rincian pesanan pada paket.</span>
+                        </div>
+
+                        <div className="aonline-customer-grid">
+                          <div><span>Pelanggan</span><strong>{order.customer_name}</strong></div>
+                          <div><span>WhatsApp</span><strong>{order.customer_phone || '—'}</strong></div>
+                          {order.stock_reserved_until && !order.stock_released_at && order.payment_status !== 'paid' && (
+                            <div><span>Batas reservasi stok</span><strong>{dateLabel(order.stock_reserved_until)}</strong></div>
+                          )}
+                          {order.stock_released_at && <div><span>Status stok</span><strong>Stok sudah dikembalikan</strong></div>}
+                          <div className="aonline-address"><span>Alamat</span><strong>{order.customer_address || '—'}</strong></div>
+                          {order.notes && <div className="aonline-address"><span>Catatan / ukuran yang diminta</span><strong className="aonline-preserve-lines">{order.notes}</strong></div>}
+                        </div>
+
+                        <div className="aonline-items">
+                          {order.items.map((item) => <div className="aonline-item" key={item.id}><div><strong>{item.product_name_snapshot}</strong><small>{item.variant_name_snapshot || 'Default'}{item.size_name_snapshot ? ` · Ukuran ${item.size_name_snapshot}` : ''}{item.sku_snapshot ? ` · ${item.sku_snapshot}` : ''} · {item.quantity} unit × {rupiah(item.unit_price)}</small></div><strong>{rupiah(item.line_total)}</strong></div>)}
+                        </div>
+
+                        <div className="aonline-totals">
+                          <div><span>Subtotal produk</span><strong>{rupiah(order.subtotal)}</strong></div>
+                          <div><span>Ongkos kirim</span><strong>{order.shipping_confirmed_at ? rupiah(order.shipping_cost) : 'Menunggu ditentukan admin'}</strong></div>
+                          <div className="aonline-total"><span>{order.payment_status === 'paid' ? 'Total akhir (lunas)' : 'Total sementara'}</span><strong>{order.payment_status === 'paid' ? rupiah(order.total_amount) : `${rupiah(order.subtotal)} + ongkir`}</strong></div>
+                        </div>
+
+                        {canDecide && (
+                          <div className="aonline-decision-panel">
+                            <form className="aonline-shipping-form" onSubmit={(event) => void handleConfirmOrder(event, order)}>
+                              <h3>Konfirmasi setelah pembayaran disepakati di WhatsApp</h3>
+                              <p>Isi ongkir sesuai jasa ekspedisi yang dipilih dan pastikan pembayaran sudah diterima. Satu kali konfirmasi akan menandai pembayaran lunas dan status barang sedang diantar.</p>
+                              <label className="admin-field"><span>Ongkos kirim (rupiah) *</span><input type="number" min="0" max="100000000" step="1" value={shippingDrafts[order.order_number] ?? ''} onChange={(event) => setShippingDrafts((current) => ({ ...current, [order.order_number]: event.target.value }))} required disabled={busy} /></label>
+                              <div className="aonline-final-total-preview"><span>Perkiraan total akhir</span><strong>{rupiah(finalTotal)}</strong><small>Subtotal produk + ongkos kirim</small></div>
+                              <button className="admin-action-button" type="submit" disabled={busy}>{busy ? 'Menyimpan...' : 'Konfirmasi Pembayaran & Pesanan'}</button>
+                            </form>
+                            <div className="aonline-reject-form">
+                              <h3>Tolak pesanan</h3>
+                              <label className="admin-field"><span>Alasan penolakan *</span><textarea rows={3} maxLength={500} value={rejectionDrafts[order.order_number] ?? ''} onChange={(event) => setRejectionDrafts((current) => ({ ...current, [order.order_number]: event.target.value }))} placeholder="Stok habis atau pembayaran belum dapat disepakati." disabled={busy} required /></label>
+                              <button type="button" className="admin-outline-button aonline-reject-button" disabled={busy} onClick={() => void handleRejectOrder(order)}>{busy ? 'Memproses...' : 'Tolak Pesanan'}</button>
+                            </div>
+                          </div>
+                        )}
+
+                        {order.rejection_reason && <div className="aonline-rejection-message"><strong>Alasan penolakan</strong><p>{order.rejection_reason}</p></div>}
+                        {order.fulfillment_status === 'cancelled' && !order.rejection_reason && <div className="aonline-warning">Pesanan dibatalkan pelanggan. Stok reservasi dikembalikan dan pesanan ini tidak masuk perhitungan penjualan.</div>}
+                        {order.payment_status === 'paid' && order.fulfillment_status === 'shipped' && <div className="aonline-confirmed-message"><strong>✓ Pembayaran dikonfirmasi dan barang sedang diantar.</strong><p>Konfirmasi melalui WhatsApp telah dicatat di website pada {dateLabel(order.shipping_confirmed_at)}.</p></div>}
+                        {order.exclude_from_reports && order.payment_status === 'paid' && <p className="aonline-warning admin-print-hide">Transaksi ini berstatus dikecualikan dari laporan. Riwayat tetap tersimpan.</p>}
+                      </div>
+                    </div>
+                  </div>
 
                   {printingOrderId === order.id && (
                     <section className="aonline-print-receipt aonline-print-target" aria-label="Struk pesanan online">

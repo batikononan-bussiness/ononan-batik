@@ -289,3 +289,45 @@
   font-weight: 400;
 }
 .admin-settings-field-help { color: var(--admin-muted, #88796b); font-size: 11px; line-height: 1.65; font-weight: 400; }
+
+/* Reset Data Laporan/Transaksi & Menu Sampah */
+.admin-reset-trash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+  margin-top: 22px;
+}
+
+.admin-reset-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.admin-reset-select {
+  width: 100%;
+  min-height: 43px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--admin-line, #e5d9cc);
+  border-radius: 11px;
+  outline: none;
+  background: rgba(255, 252, 248, 0.84);
+  color: var(--admin-brown-950, #251811);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.admin-reset-select:focus {
+  border-color: var(--admin-brown-600, #876246);
+  box-shadow: 0 0 0 3px rgba(135, 98, 70, 0.14);
+}
+
+@media (max-width: 980px) {
+  .admin-reset-trash-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

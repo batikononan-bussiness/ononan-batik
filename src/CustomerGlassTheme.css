@@ -1,0 +1,466 @@
+/* ==========================================================================
+   Ononan Batik Customer Storefront — Warm Glassmorphism & Soft Typography
+   Visual-only polish: modern typography, frosted glass cards, soft rounded
+   geometry, and refined micro-interactions.
+   Preserves ALL existing page backgrounds, hero artworks, and photos.
+   ========================================================================== */
+
+.home-screen,
+.site-page,
+.ob-confirm-host {
+  --cust-font-sans: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --cust-font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --cust-glass-bg: rgba(255, 250, 244, 0.72);
+  --cust-glass-bg-strong: rgba(255, 251, 246, 0.82);
+  --cust-glass-bg-soft: rgba(255, 251, 246, 0.62);
+  --cust-glass-border: rgba(255, 255, 255, 0.76);
+  --cust-glass-outline: rgba(156, 124, 96, 0.22);
+  --cust-glass-shadow:
+    0 12px 32px -12px rgba(48, 30, 19, 0.11),
+    0 2px 6px -1px rgba(48, 30, 19, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.84);
+  --cust-glass-shadow-hover:
+    0 18px 40px -14px rgba(48, 30, 19, 0.16),
+    0 4px 10px -2px rgba(48, 30, 19, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+
+  font-family: var(--cust-font-sans);
+}
+
+/* Refined Editorial Headings + Friendly Sans Body */
+.home-screen .hero-copy h1,
+.site-page .page-intro h1,
+.site-page .information-panel h2,
+.site-page .explore-card h2,
+.site-page .product-info h2,
+.site-page .public-best-seller-content h2,
+.site-page .catalog-state h2,
+.site-page .catalog-search-empty-state h2,
+.site-page .profile-info-card h2,
+.site-page .profile-story-panel h2,
+.site-page .profile-location-copy h2,
+.site-page .checkout-summary h2,
+.site-page .checkout-product-heading h2,
+.site-page .checkout-created h2,
+.site-page .checkout-payment-instructions h2,
+.site-page .checkout-proof-form h2,
+.site-page .customer-history-heading h2,
+.site-page .customer-review-panel h2,
+.site-page .order-status-experience h2,
+.site-page .order-status-inline h2,
+.home-screen .home-landing-section-heading h2,
+.home-screen .home-landing-story-copy h2,
+.home-screen .home-landing-final-cta h2,
+.home-screen .home-landing-category-content h3,
+.home-screen .home-landing-product-card h3,
+.ob-confirm-dialog h2 {
+  font-family: var(--cust-font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.home-screen .hero-copy h1 em,
+.home-screen .art-caption {
+  font-family: var(--cust-font-display);
+}
+
+.site-page .eyebrow,
+.home-screen .eyebrow,
+.home-screen .home-landing-eyebrow,
+.site-page .panel-kicker {
+  font-family: var(--cust-font-sans);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+/* Photo-backed cards & media frames: ONLY soften corners & shadow, NEVER alter background/photos */
+.home-screen .hero-art,
+.site-page .explore-grid .explore-card,
+.home-screen .home-landing-story-media,
+.home-screen .home-landing-step-card--catalog,
+.home-screen .home-landing-step-card--selection,
+.home-screen .home-landing-step-card--cart {
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 16px 36px -16px rgba(28, 17, 10, 0.32);
+}
+
+.site-page .checkout-product-heading img,
+.site-page .checkout-photo-placeholder {
+  border-radius: 14px;
+}
+
+/* Product, Category & Catalog Cards — Warm Frosted Glass */
+.site-page .product-card,
+.site-page .public-best-seller-card,
+.home-screen .home-landing-category-card,
+.home-screen .home-landing-product-card,
+.home-screen .home-landing-empty-category,
+.site-page .catalog-state,
+.site-page .catalog-search-empty-state {
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--cust-glass-border);
+  outline: 1px solid var(--cust-glass-outline);
+  background: var(--cust-glass-bg);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: var(--cust-glass-shadow);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms ease,
+    background-color 220ms ease;
+}
+
+.site-page .product-card:hover,
+.site-page .public-best-seller-card:hover,
+.home-screen .home-landing-category-card:hover,
+.home-screen .home-landing-product-card:hover {
+  transform: translateY(-3px);
+  background: rgba(255, 252, 248, 0.86);
+  box-shadow: var(--cust-glass-shadow-hover);
+}
+
+.site-page .product-price,
+.site-page .checkout-summary-total strong,
+.site-page .checkout-variant-price strong {
+  font-family: var(--cust-font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Profile Cards (dark warm smoked glass over existing profile photo for crisp contrast & neat padding) */
+.site-page .profile-background .profile-info-grid {
+  gap: clamp(16px, 2.4vw, 24px);
+}
+
+.site-page .profile-background .profile-info-card {
+  padding: clamp(18px, 2.4vw, 24px) clamp(20px, 2.6vw, 26px);
+  border-radius: 20px;
+  border: 1px solid rgba(242, 219, 194, 0.28);
+  outline: none;
+  background: rgba(28, 18, 12, 0.62);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  box-shadow:
+    0 16px 36px -14px rgba(15, 8, 4, 0.45),
+    inset 0 1px 0 rgba(255, 244, 232, 0.16);
+  transition: transform 220ms ease, box-shadow 240ms ease, background-color 220ms ease, border-color 220ms ease;
+}
+
+.site-page .profile-background .profile-info-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(242, 219, 194, 0.42);
+  background: rgba(34, 22, 15, 0.72);
+  box-shadow:
+    0 20px 42px -14px rgba(15, 8, 4, 0.52),
+    inset 0 1px 0 rgba(255, 244, 232, 0.22);
+}
+
+.site-page .profile-background .profile-info-icon {
+  border-radius: 13px;
+  border: 1px solid rgba(235, 202, 168, 0.45);
+  background: rgba(255, 244, 232, 0.1);
+  color: #f2d2af;
+}
+
+.site-page .profile-background .profile-info-card h2 {
+  margin: 0 0 8px;
+  color: #fffaf4;
+  font-size: 17px;
+  font-weight: 600;
+  text-shadow: none;
+}
+
+.site-page .profile-background .profile-info-card p {
+  color: rgba(255, 248, 239, 0.92);
+  font-size: 13.5px;
+  line-height: 1.75;
+  text-shadow: none;
+}
+
+.site-page .profile-background .profile-info-card p + p {
+  margin-top: 6px;
+  color: rgba(238, 222, 206, 0.86);
+  font-size: 12.5px;
+}
+
+.site-page .profile-background .profile-story-panel {
+  padding: clamp(24px, 3.4vw, 38px) clamp(22px, 3.4vw, 40px);
+  border-radius: 22px;
+  border: 1px solid rgba(242, 219, 194, 0.28);
+  outline: none;
+  background: rgba(28, 18, 12, 0.64);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  box-shadow:
+    0 18px 42px -16px rgba(15, 8, 4, 0.48),
+    inset 0 1px 0 rgba(255, 244, 232, 0.16);
+}
+
+.site-page .profile-background .profile-story-panel .panel-kicker {
+  margin: 0 0 10px;
+  color: #ecc9a3;
+  text-shadow: none;
+}
+
+.site-page .profile-background .profile-story-panel h2 {
+  margin: 0 0 18px;
+  color: #fffaf4;
+  font-size: clamp(26px, 3.2vw, 40px);
+  line-height: 1.24;
+  text-shadow: none;
+}
+
+.site-page .profile-background .profile-story-panel p {
+  color: rgba(255, 248, 239, 0.92);
+  font-size: 14px;
+  line-height: 1.85;
+  text-shadow: none;
+}
+
+.site-page .profile-background .profile-story-panel p + p {
+  margin-top: 14px;
+}
+
+/* Seamless bottom edge on Profile page: no floating cream strip above footer */
+.site-page .page-content:has(> .profile-background) {
+  padding-bottom: 0;
+}
+
+.site-page .profile-background {
+  padding-bottom: clamp(44px, 6vw, 72px);
+}
+
+.site-page .profile-background::before {
+  bottom: 0;
+}
+
+.site-page .profile-map-card {
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid rgba(242, 219, 194, 0.28);
+  outline: none;
+  background: rgba(28, 18, 12, 0.72);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  box-shadow:
+    0 18px 40px -16px rgba(15, 8, 4, 0.5),
+    inset 0 1px 0 rgba(255, 244, 232, 0.14);
+}
+
+.site-page .profile-map-footer {
+  padding: 14px 16px;
+}
+
+.site-page .profile-map-footer-copy strong {
+  color: #fffaf4;
+  text-shadow: none;
+}
+
+.site-page .profile-map-footer-copy small {
+  color: rgba(255, 248, 239, 0.88);
+  text-shadow: none;
+}
+
+.site-page .profile-map-open-overlay > span {
+  border-radius: 999px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Checkout, Tracking, History, Reviews & Status Panels — Frosted Glass */
+.site-page .information-panel:not(.order-panel),
+.site-page .page-content:not(:has(> .order-select-empty-background)) .information-panel.order-panel,
+.site-page .checkout-summary,
+.site-page .checkout-payment-instructions,
+.site-page .checkout-proof-form,
+.site-page .customer-history-panel,
+.site-page .customer-history-card,
+.site-page .customer-review-panel,
+.site-page .order-status-experience,
+.site-page .order-status-inline {
+  border-radius: 20px;
+  border: 1px solid var(--cust-glass-border);
+  outline: 1px solid var(--cust-glass-outline);
+  background: var(--cust-glass-bg);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  box-shadow: var(--cust-glass-shadow);
+}
+
+.site-page .customer-history-card,
+.site-page .checkout-proof-form,
+.site-page .checkout-payment-instructions {
+  border-radius: 16px;
+  background: var(--cust-glass-bg-strong);
+}
+
+.site-page .checkout-choice label {
+  border-radius: 13px;
+  border: 1px solid rgba(156, 124, 96, 0.28);
+  background: rgba(255, 252, 248, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.site-page .checkout-choice label:hover {
+  border-color: rgba(122, 89, 65, 0.5);
+  background: rgba(255, 253, 250, 0.92);
+}
+
+.site-page .notice-box,
+.site-page .checkout-notice,
+.site-page .checkout-page-error {
+  border-radius: 14px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Search Controls & Form Inputs */
+.site-page .catalog-search-control {
+  border-radius: 15px;
+  border: 1px solid var(--cust-glass-border);
+  outline: 1px solid rgba(156, 124, 96, 0.28);
+  background: var(--cust-glass-bg-strong);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: var(--cust-glass-shadow);
+}
+
+.site-page .checkout-field input,
+.site-page .checkout-field select,
+.site-page .checkout-field textarea,
+.site-page .customer-review-panel textarea {
+  border-radius: 11px;
+  border: 1px solid rgba(154, 122, 94, 0.3);
+  background: rgba(255, 252, 248, 0.84);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.site-page .checkout-field input:focus,
+.site-page .checkout-field select:focus,
+.site-page .checkout-field textarea:focus,
+.site-page .customer-review-panel textarea:focus {
+  outline: none;
+  border-color: #876246;
+  background: rgba(255, 253, 250, 0.96);
+  box-shadow: 0 0 0 3px rgba(135, 98, 70, 0.15);
+}
+
+/* Buttons — Soft Rounded & Smooth Micro-interactions */
+.home-screen .button,
+.site-page .button,
+.home-screen .header-order,
+.site-page .header-order,
+.site-page .product-button,
+.site-page .order-status-experience__actions .button,
+.site-page .order-status-inline__actions .button,
+.ob-confirm-button {
+  border-radius: 11px !important;
+  font-family: var(--cust-font-sans);
+  font-weight: 600;
+  transition:
+    transform 160ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease;
+}
+
+.home-screen .button-primary,
+.site-page .button-primary,
+.home-screen .header-order,
+.site-page .header-order,
+.site-page .product-button:not(:disabled) {
+  background: linear-gradient(135deg, #5a3c2a 0%, #3d271b 100%);
+  border-color: rgba(214, 177, 139, 0.35);
+  box-shadow:
+    0 8px 18px -8px rgba(42, 26, 16, 0.44),
+    inset 0 1px 0 rgba(255, 240, 224, 0.2);
+}
+
+.home-screen .button-primary:hover:not(:disabled),
+.site-page .button-primary:hover:not(:disabled),
+.home-screen .header-order:hover,
+.site-page .header-order:hover,
+.site-page .product-button:hover:not(:disabled) {
+  background: linear-gradient(135deg, #6b4833 0%, #492f20 100%);
+  transform: translateY(-1px);
+  box-shadow:
+    0 12px 22px -10px rgba(42, 26, 16, 0.5),
+    inset 0 1px 0 rgba(255, 240, 224, 0.26);
+}
+
+.home-screen .button-secondary,
+.site-page .button-secondary {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.home-screen .button-secondary:hover,
+.site-page .button-secondary:hover {
+  transform: translateY(-1px);
+}
+
+/* Pills, Labels & Badges */
+.site-page .best-seller-label,
+.home-screen .art-label,
+.site-page .product-stock,
+.site-page .customer-history-status,
+.home-screen .home-landing-image-note,
+.home-screen .home-landing-category-number {
+  border-radius: 999px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* Confirmation Modal — Frosted Glass */
+.ob-confirm-dialog {
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  outline: 1px solid rgba(156, 124, 96, 0.24);
+  background: rgba(255, 250, 244, 0.88);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  box-shadow:
+    0 28px 70px -16px rgba(28, 18, 11, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.ob-confirm-details {
+  border-radius: 14px;
+  background: rgba(248, 240, 232, 0.78);
+}
+
+/* Mobile Refinements */
+@media (max-width: 680px) {
+  .site-page .product-card,
+  .site-page .profile-info-card,
+  .site-page .profile-story-panel,
+  .site-page .profile-map-card,
+  .site-page .checkout-summary,
+  .site-page .customer-history-panel,
+  .site-page .customer-review-panel,
+  .site-page .order-status-experience,
+  .site-page .order-status-inline,
+  .home-screen .home-landing-category-card,
+  .home-screen .home-landing-product-card {
+    border-radius: 16px;
+  }
+
+  .ob-confirm-dialog {
+    border-radius: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-page .product-card,
+  .site-page .profile-info-card,
+  .home-screen .home-landing-category-card,
+  .home-screen .home-landing-product-card,
+  .home-screen .button,
+  .site-page .button,
+  .site-page .product-button {
+    transition: none;
+  }
+}

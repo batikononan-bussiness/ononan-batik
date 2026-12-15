@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
 import './Admin.css'
 import './AdminDashboardTrends.css'
+import './AdminExpandDetail.css'
 import AdminSidebar from './AdminSidebar'
 import { showAppConfirm } from '../../lib/showAppConfirm'
 
@@ -95,6 +96,8 @@ export default function AdminDashboardPage() {
     useState<DashboardSummary>(initialSummary)
   const [dataError, setDataError] = useState('')
   const [storageCapacityAlert, setStorageCapacityAlert] = useState<StorageCapacityAlert | null>(null)
+  const [expandedStatLabel, setExpandedStatLabel] = useState<string | null>(null)
+  const [showOperationalDetail, setShowOperationalDetail] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -415,36 +418,64 @@ export default function AdminDashboardPage() {
       value: summaryLoading ? '—' : formatRupiah(summary.todaySales),
       trend: summaryLoading ? null : getTrendInfo(summary.todaySales, summary.yesterdaySales, true),
       context: 'Produk + ongkir · dibanding kemarin',
+      details: [
+        { label: 'Omzet kemarin', value: summaryLoading ? '—' : formatRupiah(summary.yesterdaySales) },
+        { label: 'Produk hari ini', value: summaryLoading ? '—' : formatRupiah(summary.todayProductSales) },
+        { label: 'Ongkir hari ini', value: summaryLoading ? '—' : formatRupiah(summary.todayShippingSales) },
+      ],
     },
     {
       label: 'Penjualan Produk Hari Ini',
       value: summaryLoading ? '—' : formatRupiah(summary.todayProductSales),
       trend: summaryLoading ? null : getTrendInfo(summary.todayProductSales, summary.yesterdayProductSales, true),
       context: 'Nilai produk saja',
+      details: [
+        { label: 'Produk kemarin', value: summaryLoading ? '—' : formatRupiah(summary.yesterdayProductSales) },
+      ],
     },
     {
       label: 'Total Ongkir Hari Ini',
       value: summaryLoading ? '—' : formatRupiah(summary.todayShippingSales),
       trend: summaryLoading ? null : getTrendInfo(summary.todayShippingSales, summary.yesterdayShippingSales, true),
       context: 'Ongkir dari pesanan yang sudah lunas',
+      details: [
+        { label: 'Ongkir kemarin', value: summaryLoading ? '—' : formatRupiah(summary.yesterdayShippingSales) },
+      ],
     },
     {
       label: 'Pesanan Perlu Diperiksa',
       value: summaryLoading ? '—' : String(summary.pendingOrders),
       trend: summaryLoading ? null : getTrendInfo(summary.pendingCreatedToday, summary.pendingCreatedYesterday, false),
       context: 'Pesanan baru hari ini dibanding kemarin',
+      details: [
+        { label: 'Baru hari ini', value: summaryLoading ? '—' : String(summary.pendingCreatedToday) },
+        { label: 'Baru kemarin', value: summaryLoading ? '—' : String(summary.pendingCreatedYesterday) },
+      ],
     },
     {
       label: 'Varian Stok Kritis',
       value: summaryLoading ? '—' : String(summary.criticalVariants),
       trend: summaryLoading ? null : getTrendInfo(summary.criticalVariants, summary.criticalVariantsAtStartOfDay, false),
       context: 'Dibanding perkiraan kondisi awal hari',
+      details: [
+        {
+          label: 'Perkiraan awal hari',
+          value: summaryLoading
+            ? '—'
+            : summary.criticalVariantsAtStartOfDay === null
+              ? 'Belum tersedia'
+              : String(summary.criticalVariantsAtStartOfDay),
+        },
+      ],
     },
     {
       label: 'Produk Terlaris',
       value: summaryLoading ? '—' : summary.bestSeller,
       trend: null,
       context: 'Berdasarkan unit dari transaksi lunas',
+      details: [
+        { label: 'Dasar perhitungan', value: 'Unit transaksi lunas' },
+      ],
     },
   ]
 
@@ -498,33 +529,99 @@ export default function AdminDashboardPage() {
         )}
 
         <section className="admin-stat-grid">
-          {statItems.map((item) => (
-            <article className="admin-stat-card" key={item.label}>
-              <span>{item.label}</span>
-              <strong>{item.value}</strong>
-              {item.trend && (
-                <div className={`admin-stat-trend ${item.trend.tone}`} aria-label={item.trend.text}>
-                  <span className="admin-stat-trend-symbol" aria-hidden="true">{item.trend.symbol}</span>
-                  <span>{item.trend.text}</span>
+          {statItems.map((item, index) => {
+            const isExpanded = expandedStatLabel === item.label
+            return (
+              <article
+                className={`admin-stat-card is-expandable ${isExpanded ? 'is-open' : ''}`}
+                key={item.label}
+              >
+                <div className="admin-stat-card-top">
+                  <span>{item.label}</span>
+                  <button
+                    type="button"
+                    className="admin-expand-toggle admin-expand-toggle-compact"
+                    aria-expanded={isExpanded}
+                    aria-controls={`dashboard-stat-detail-${index}`}
+                    onClick={() => setExpandedStatLabel((current) => (current === item.label ? null : item.label))}
+                  >
+                    <span>{isExpanded ? 'Tutup' : 'Detail'}</span>
+                    <svg className="admin-expand-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M5 7.5L10 12.5L15 7.5" />
+                    </svg>
+                  </button>
                 </div>
-              )}
-              <p className="admin-stat-context">{item.context}</p>
-            </article>
-          ))}
+                <strong>{item.value}</strong>
+                <div
+                  id={`dashboard-stat-detail-${index}`}
+                  className={`admin-expand-panel ${isExpanded ? 'is-open' : ''}`}
+                  aria-hidden={!isExpanded}
+                >
+                  <div className="admin-expand-panel-inner">
+                    <div className="admin-stat-card-detail">
+                      {item.trend && (
+                        <div className={`admin-stat-trend ${item.trend.tone}`} aria-label={item.trend.text}>
+                          <span className="admin-stat-trend-symbol" aria-hidden="true">{item.trend.symbol}</span>
+                          <span>{item.trend.text}</span>
+                        </div>
+                      )}
+                      <p className="admin-stat-context">{item.context}</p>
+                      {item.details.length > 0 && (
+                        <div className="admin-stat-detail-rows">
+                          {item.details.map((row) => (
+                            <div className="admin-stat-detail-row" key={row.label}>
+                              <span>{row.label}</span>
+                              <b>{row.value}</b>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </article>
+            )
+          })}
         </section>
 
         <section className="admin-next-panel">
-          <p className="admin-eyebrow">RINGKASAN TOKO</p>
-          <h2>Data operasional Ononan Batik</h2>
-          <p>
-            Omzet menghitung subtotal produk ditambah ongkos kirim pada transaksi berstatus lunas yang dibuat hari ini. Dua komponen tersebut juga ditampilkan secara terpisah.
-            Pesanan perlu diperiksa mencakup pesanan online yang masih menunggu konfirmasi admin. Stok kritis menghitung varian
-            aktif yang stoknya sama dengan atau di bawah batas minimum.
-          </p>
-          <p>
-            Angka akan bertambah ketika transaksi dan data produk yang valid
-            sudah dimasukkan. Belum ada transaksi palsu yang ditambahkan.
-          </p>
+          <div className="admin-next-panel-header">
+            <div>
+              <p className="admin-eyebrow">RINGKASAN TOKO</p>
+              <h2>Data operasional Ononan Batik</h2>
+            </div>
+            <button
+              type="button"
+              className="admin-expand-toggle"
+              aria-expanded={showOperationalDetail}
+              aria-controls="dashboard-operational-detail"
+              onClick={() => setShowOperationalDetail((current) => !current)}
+            >
+              <span>{showOperationalDetail ? 'Tutup Detail' : 'Lihat Detail'}</span>
+              <svg className="admin-expand-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 7.5L10 12.5L15 7.5" />
+              </svg>
+            </button>
+          </div>
+          <div
+            id="dashboard-operational-detail"
+            className={`admin-expand-panel ${showOperationalDetail ? 'is-open' : ''}`}
+            aria-hidden={!showOperationalDetail}
+          >
+            <div className="admin-expand-panel-inner">
+              <div className="admin-next-panel-body">
+                <p>
+                  Omzet menghitung subtotal produk ditambah ongkos kirim pada transaksi berstatus lunas yang dibuat hari ini. Dua komponen tersebut juga ditampilkan secara terpisah.
+                  Pesanan perlu diperiksa mencakup pesanan online yang masih menunggu konfirmasi admin. Stok kritis menghitung varian
+                  aktif yang stoknya sama dengan atau di bawah batas minimum.
+                </p>
+                <p>
+                  Angka akan bertambah ketika transaksi dan data produk yang valid
+                  sudah dimasukkan. Belum ada transaksi palsu yang ditambahkan.
+                </p>
+              </div>
+            </div>
+          </div>
         </section>
 
         <p className="admin-dashboard-footnote">

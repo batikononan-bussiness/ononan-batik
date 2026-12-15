@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
 import './Admin.css'
+import './AdminExpandDetail.css'
 import AdminSidebar from './AdminSidebar'
 import SearchIcon from '../../components/SearchIcon'
 import AdminEmptySearchState from '../../components/AdminEmptySearchState'
@@ -533,6 +534,10 @@ const [historyError, setHistoryError] = useState('')
   const [savingRestock, setSavingRestock] = useState(false)
 
   const [reloadKey, setReloadKey] = useState(0)
+  const [showStockAlerts, setShowStockAlerts] = useState(false)
+  const [expandedMovementId, setExpandedMovementId] = useState<string | null>(null)
+  const [expandedProductId, setExpandedProductId] = useState<string | null>(null)
+  const [expandedVariantId, setExpandedVariantId] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -1650,6 +1655,20 @@ async function handlePhotoUpload(
             <div className="admin-stock-alert-counts" aria-label="Jumlah peringatan stok">
               <span className="admin-stock-alert-badge is-empty">{outOfStockCount} habis</span>
               <span className="admin-stock-alert-badge is-low">{lowStockCount} menipis</span>
+              {!loading && stockAlerts.length > 0 && (
+                <button
+                  type="button"
+                  className="admin-expand-toggle admin-expand-toggle-compact"
+                  aria-expanded={showStockAlerts}
+                  aria-controls="admin-stock-alert-detail"
+                  onClick={() => setShowStockAlerts((current) => !current)}
+                >
+                  <span>{showStockAlerts ? 'Tutup Detail' : 'Lihat Detail'}</span>
+                  <svg className="admin-expand-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M5 7.5L10 12.5L15 7.5" />
+                  </svg>
+                </button>
+              )}
             </div>
           </div>
 
@@ -1660,22 +1679,30 @@ async function handlePhotoUpload(
               Tidak ada varian aktif yang memerlukan peringatan stok saat ini.
             </p>
           ) : (
-            <div className="admin-stock-alert-list">
-              {stockAlerts.map((item) => (
-                <div className="admin-stock-alert-row" key={`${item.productName}-${item.variantName}`}>
-                  <div className="admin-stock-alert-product">
-                    <strong>{item.productName}</strong>
-                    <span>{item.variantName}{item.sku ? ` · SKU ${item.sku}` : ''}</span>
-                  </div>
-                  <span className={`admin-stock-alert-status ${item.stock <= 0 ? 'is-empty' : 'is-low'}`}>
-                    {item.stock <= 0 ? 'Stok habis' : 'Stok menipis'}
-                  </span>
-                  <div className="admin-stock-alert-quantity">
-                    <strong>{item.stock} unit</strong>
-                    <span>Batas minimum: {item.threshold}</span>
-                  </div>
+            <div
+              id="admin-stock-alert-detail"
+              className={`admin-expand-panel ${showStockAlerts ? 'is-open' : ''}`}
+              aria-hidden={!showStockAlerts}
+            >
+              <div className="admin-expand-panel-inner">
+                <div className="admin-stock-alert-list">
+                  {stockAlerts.map((item) => (
+                    <div className="admin-stock-alert-row" key={`${item.productName}-${item.variantName}`}>
+                      <div className="admin-stock-alert-product">
+                        <strong>{item.productName}</strong>
+                        <span>{item.variantName}{item.sku ? ` · SKU ${item.sku}` : ''}</span>
+                      </div>
+                      <span className={`admin-stock-alert-status ${item.stock <= 0 ? 'is-empty' : 'is-low'}`}>
+                        {item.stock <= 0 ? 'Stok habis' : 'Stok menipis'}
+                      </span>
+                      <div className="admin-stock-alert-quantity">
+                        <strong>{item.stock} unit</strong>
+                        <span>Batas minimum: {item.threshold}</span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </div>
             </div>
           )}
         </section>
@@ -1709,55 +1736,97 @@ async function handlePhotoUpload(
               </p>
             </div>
           ) : (
-            <div className="admin-table-scroll">
-              <table className="admin-stock-table">
-                <thead>
-                  <tr>
-                    <th>Waktu</th>
-                    <th>Produk</th>
-                    <th>Jenis perubahan</th>
-                    <th>Jumlah</th>
-                    <th>Catatan</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {stockMovements.map((movement) => {
-                    const labels = {
-                      restock: 'Restock',
-                      sale: 'Penjualan',
-                      online_reservation: 'Reservasi online',
-                      cancellation_return: 'Pengembalian',
-                      adjustment: 'Penyesuaian',
-                    }
-        
-                    return (
-                      <tr key={movement.id}>
-                        <td>
-                          {new Date(movement.created_at).toLocaleString('id-ID')}
-                        </td>
-                        <td>
-                          <strong>{movement.product_name_snapshot}</strong>
-                          <small>
-                            {movement.variant_name_snapshot || 'Default'}{movement.size_name_snapshot ? ` · Ukuran ${movement.size_name_snapshot}` : ''}
-                          </small>
-                        </td>
-                        <td>{labels[movement.movement_type]}</td>
-                        <td
-                          className={
-                            movement.quantity_change > 0
-                              ? 'stock-change-positive'
-                              : 'stock-change-negative'
-                          }
-                        >
-                          {movement.quantity_change > 0 ? '+' : ''}
-                          {movement.quantity_change}
-                        </td>
-                        <td>{movement.note || '—'}</td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
+            <div className="admin-expand-list">
+              {stockMovements.map((movement) => {
+                const labels = {
+                  restock: 'Restock',
+                  sale: 'Penjualan',
+                  online_reservation: 'Reservasi online',
+                  cancellation_return: 'Pengembalian',
+                  adjustment: 'Penyesuaian',
+                }
+                const isExpanded = expandedMovementId === movement.id
+                const isPositive = movement.quantity_change > 0
+
+                return (
+                  <article className={`admin-expand-item ${isExpanded ? 'is-open' : ''}`} key={movement.id}>
+                    <div className="admin-expand-summary">
+                      <div className="admin-expand-summary-main">
+                        <div className="admin-expand-primary">
+                          <div className="admin-expand-title-row">
+                            <span className="admin-expand-title">{movement.product_name_snapshot}</span>
+                            <span className={`admin-expand-pill ${isPositive ? 'paid' : 'pending'}`}>
+                              {labels[movement.movement_type]}
+                            </span>
+                          </div>
+                          <span className="admin-expand-subtitle">
+                            {movement.variant_name_snapshot || 'Default'}
+                            {movement.size_name_snapshot ? ` · Ukuran ${movement.size_name_snapshot}` : ''}
+                          </span>
+                        </div>
+                        <div className="admin-expand-meta">
+                          <span className={`admin-expand-stock-delta ${isPositive ? 'is-positive' : 'is-negative'}`}>
+                            {isPositive ? '+' : ''}
+                            {movement.quantity_change} unit
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="admin-expand-toggle"
+                        aria-expanded={isExpanded}
+                        aria-controls={`stock-movement-detail-${movement.id}`}
+                        onClick={() => setExpandedMovementId((current) => (current === movement.id ? null : movement.id))}
+                      >
+                        <span>{isExpanded ? 'Tutup Detail' : 'Lihat Detail'}</span>
+                        <svg className="admin-expand-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M5 7.5L10 12.5L15 7.5" />
+                        </svg>
+                      </button>
+                    </div>
+
+                    <div
+                      id={`stock-movement-detail-${movement.id}`}
+                      className={`admin-expand-panel ${isExpanded ? 'is-open' : ''}`}
+                      aria-hidden={!isExpanded}
+                    >
+                      <div className="admin-expand-panel-inner">
+                        <div className="admin-expand-body">
+                          <div className="admin-expand-detail-grid">
+                            <div className="admin-expand-detail-field">
+                              <span>Waktu</span>
+                              <strong>{new Date(movement.created_at).toLocaleString('id-ID')}</strong>
+                            </div>
+                            <div className="admin-expand-detail-field">
+                              <span>Produk</span>
+                              <strong>{movement.product_name_snapshot}</strong>
+                              <small>
+                                {movement.variant_name_snapshot || 'Default'}
+                                {movement.size_name_snapshot ? ` · Ukuran ${movement.size_name_snapshot}` : ''}
+                              </small>
+                            </div>
+                            <div className="admin-expand-detail-field">
+                              <span>Jenis perubahan</span>
+                              <strong>{labels[movement.movement_type]}</strong>
+                            </div>
+                            <div className="admin-expand-detail-field">
+                              <span>Jumlah</span>
+                              <strong className={isPositive ? 'stock-change-positive' : 'stock-change-negative'}>
+                                {isPositive ? '+' : ''}
+                                {movement.quantity_change}
+                              </strong>
+                            </div>
+                            <div className="admin-expand-detail-field is-full">
+                              <span>Catatan</span>
+                              <strong>{movement.note || '—'}</strong>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                )
+              })}
             </div>
           )}
         </section>
@@ -2021,61 +2090,117 @@ async function handlePhotoUpload(
               onClear={() => setProductSearch('')}
             />
           ) : (
-            <div className="admin-product-list">
+            <div className="admin-expand-list admin-product-list">
               {filteredProducts.map((product) => {
                 const category = categories.find(
                   (item) => item.id === product.category_id,
                 )
+                const isProductExpanded = expandedProductId === product.id
+                const totalProductStock = product.variants.reduce(
+                  (sum, variant) => sum + getVariantAvailableStock(variant),
+                  0,
+                )
+                const variantPrices = product.variants
+                  .map((variant) => Number(variant.price))
+                  .filter((value) => Number.isFinite(value))
+                const minPrice = variantPrices.length > 0 ? Math.min(...variantPrices) : null
+                const maxPrice = variantPrices.length > 0 ? Math.max(...variantPrices) : null
+                const priceRangeLabel = minPrice === null
+                  ? 'Belum ada harga'
+                  : minPrice === maxPrice
+                    ? formatRupiah(minPrice)
+                    : `${formatRupiah(minPrice)} – ${formatRupiah(maxPrice ?? minPrice)}`
 
                 return (
                   <article
-                    className="admin-inventory-product"
+                    className={`admin-expand-item admin-inventory-product ${isProductExpanded ? 'is-open' : ''}`}
                     key={product.id}
                   >
-                    <div className="admin-inventory-heading">
-                      <div className="admin-inventory-product-info">
-                        <span className="admin-category-tag">
-                          {category?.name || 'Tanpa kategori'}
-                        </span>
-                        <h3>{product.name}</h3>
-                        <p>
-                          {product.description || 'Belum ada deskripsi'}
-                        </p>
-                        <small>Kuota label BEST SELLER: {product.best_seller_motif_badge_count ?? 1} motif</small>
-                        {product.sizeTemplates.length > 0 && (
-                          <div className="admin-product-size-template-summary">
-                            <span>Ukuran standar produk</span>
-                            <div>{product.sizeTemplates.filter((size) => size.is_active).map((size) => <span key={size.id}>{size.size_label}</span>)}</div>
+                    <div className="admin-expand-summary">
+                      <div className="admin-expand-summary-main">
+                        <div className="admin-expand-primary">
+                          <div className="admin-expand-title-row">
+                            <span className="admin-expand-title">{product.name}</span>
+                            <span className="admin-expand-pill neutral">
+                              {category?.name || 'Tanpa kategori'}
+                            </span>
+                            <span className={`admin-expand-pill ${product.is_active ? 'normal' : 'rejected'}`}>
+                              {product.is_active ? 'Aktif' : 'Nonaktif'}
+                            </span>
                           </div>
-                        )}
+                          <span className="admin-expand-subtitle">
+                            {product.variants.length} varian · Total stok {totalProductStock} unit
+                          </span>
+                        </div>
+                        <div className="admin-expand-meta">
+                          <span className="admin-expand-price">{priceRangeLabel}</span>
+                        </div>
                       </div>
-
-                      <div className="admin-inventory-heading-actions">
-                        <span
-                          className={`admin-status-pill ${
-                            product.is_active ? 'normal' : 'inactive'
-                          }`}
-                        >
-                          {product.is_active ? 'Aktif' : 'Nonaktif'}
-                        </span>
-                        <button
-                          type="button"
-                          className="admin-outline-button"
-                          onClick={() => startProductEdit(product)}
-                        >
-                          Edit Produk
-                        </button>
-                        {product.is_active && (
-                          <button
-                            type="button"
-                            className="admin-outline-button admin-product-archive-button"
-                            onClick={() => void handleArchiveProduct(product)}
-                          >
-                            Hapus dari Katalog
-                          </button>
-                        )}
-                      </div>
+                      <button
+                        type="button"
+                        className="admin-expand-toggle"
+                        aria-expanded={isProductExpanded}
+                        aria-controls={`product-detail-${product.id}`}
+                        onClick={() => setExpandedProductId((current) => (current === product.id ? null : product.id))}
+                      >
+                        <span>{isProductExpanded ? 'Tutup Detail' : 'Lihat Detail'}</span>
+                        <svg className="admin-expand-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M5 7.5L10 12.5L15 7.5" />
+                        </svg>
+                      </button>
                     </div>
+
+                    <div
+                      id={`product-detail-${product.id}`}
+                      className={`admin-expand-panel ${isProductExpanded ? 'is-open' : ''}`}
+                      aria-hidden={!isProductExpanded}
+                    >
+                      <div className="admin-expand-panel-inner">
+                        <div className="admin-expand-body">
+                          <div className="admin-inventory-heading">
+                            <div className="admin-inventory-product-info">
+                              <span className="admin-category-tag">
+                                {category?.name || 'Tanpa kategori'}
+                              </span>
+                              <h3>{product.name}</h3>
+                              <p>
+                                {product.description || 'Belum ada deskripsi'}
+                              </p>
+                              <small>Kuota label BEST SELLER: {product.best_seller_motif_badge_count ?? 1} motif</small>
+                              {product.sizeTemplates.length > 0 && (
+                                <div className="admin-product-size-template-summary">
+                                  <span>Ukuran standar produk</span>
+                                  <div>{product.sizeTemplates.filter((size) => size.is_active).map((size) => <span key={size.id}>{size.size_label}</span>)}</div>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="admin-inventory-heading-actions">
+                              <span
+                                className={`admin-status-pill ${
+                                  product.is_active ? 'normal' : 'inactive'
+                                }`}
+                              >
+                                {product.is_active ? 'Aktif' : 'Nonaktif'}
+                              </span>
+                              <button
+                                type="button"
+                                className="admin-outline-button"
+                                onClick={() => startProductEdit(product)}
+                              >
+                                Edit Produk
+                              </button>
+                              {product.is_active && (
+                                <button
+                                  type="button"
+                                  className="admin-outline-button admin-product-archive-button"
+                                  onClick={() => void handleArchiveProduct(product)}
+                                >
+                                  Hapus dari Katalog
+                                </button>
+                              )}
+                            </div>
+                          </div>
 
                     {editingProduct?.id === product.id && (
                       <form
@@ -2403,251 +2528,318 @@ async function handlePhotoUpload(
                         Produk belum memiliki varian jual.
                       </p>
                     ) : (
-                      product.variants.map((variant) => {
-                        const stock = getVariantAvailableStock(variant)
-                        const hasSizeConfiguration = (variant.sizes ?? []).length > 0
-                        const threshold = Number(
-                          variant.low_stock_threshold,
-                        )
+                      <div className="admin-expand-nested-list">
+                        {product.variants.map((variant) => {
+                          const stock = getVariantAvailableStock(variant)
+                          const hasSizeConfiguration = (variant.sizes ?? []).length > 0
+                          const threshold = Number(
+                            variant.low_stock_threshold,
+                          )
 
-                        const status =
-                          !variant.is_active
-                            ? 'Nonaktif'
-                            : stock === 0
-                              ? 'Habis'
-                              : stock <= threshold
-                                ? 'Menipis'
-                                : 'Normal'
+                          const status =
+                            !variant.is_active
+                              ? 'Nonaktif'
+                              : stock === 0
+                                ? 'Habis'
+                                : stock <= threshold
+                                  ? 'Menipis'
+                                  : 'Normal'
 
-                        return (
-                          <div
-                            className="admin-variant-row"
-                            key={variant.id}
-                          >
-                            <div className="admin-variant-main">
-                              {variant.variant_image_path ? (
-                                <img
-                                  className="admin-variant-image-preview"
-                                  src={getProductImageUrl(variant.variant_image_path)}
-                                  alt={`Foto ${variant.variant_name}`}
-                                  loading="lazy"
-                                />
-                              ) : null}
-                              <strong>{variant.variant_name}</strong>
-                              <span>
-                                {variant.sku || 'Tanpa SKU'} ·{' '}
-                                {formatRupiah(Number(variant.price))}
-                              </span>
-                            </div>
+                          const isVariantExpanded = expandedVariantId === variant.id
+                          const variantPillTone =
+                            status === 'Normal'
+                              ? 'normal'
+                              : status === 'Menipis'
+                                ? 'pending'
+                                : 'rejected'
 
-                            <div className="admin-variant-stock">
-                              <strong>{stock}</strong>
-                              <span>{hasSizeConfiguration ? 'total stok ukuran aktif' : 'stok'} · min. {threshold}</span>
-                            </div>
-
-                            <span
-                              className={`admin-status-pill ${
-                                status === 'Normal'
-                                  ? 'normal'
-                                  : status === 'Menipis'
-                                    ? 'low'
-                                    : 'inactive'
-                              }`}
+                          return (
+                            <div
+                              className={`admin-expand-nested-item ${isVariantExpanded ? 'is-open' : ''}`}
+                              key={variant.id}
                             >
-                              {status}
-                            </span>
-
-                            <div className="admin-variant-actions">
-                              <button
-                                type="button"
-                                className="admin-outline-button"
-                                onClick={() => startVariantEdit(variant)}
-                              >
-                                Edit Varian
-                              </button>
-                              <button
-                                type="button"
-                                className="admin-outline-button"
-                                disabled={!variant.is_active || (variant.sizes ?? []).length > 0}
-                                onClick={() => {
-                                  setRestockTarget(variant)
-                                  setRestockQuantity('1')
-                                  setRestockNote('')
-                                  setEditingVariant(null)
-                                  setAddVariantTarget(null)
-                                  setMessage('')
-                                  setPageError('')
-                                }}
-                              >
-                                {(variant.sizes ?? []).length > 0 ? 'Stok per Ukuran' : 'Restock'}
-                              </button>
-                            </div>
-                            {(variant.sizes ?? []).some((size) => size.is_active) && (
-                              <small className="admin-empty-note">Motif ini memakai stok per ukuran. Total di atas adalah jumlah stok seluruh ukuran aktif.</small>
-                            )}
-
-                            <AdminVariantSizes
-                              variantId={variant.id}
-                              variantName={variant.variant_name}
-                              sizes={variant.sizes ?? []}
-                              legacyStockQuantity={Number(variant.stock_quantity) || 0}
-                              onChanged={() => setReloadKey((key) => key + 1)}
-                            />
-
-                            {restockTarget?.id === variant.id && (
-                              <form
-                                className="admin-restock-form"
-                                onSubmit={handleRestock}
-                              >
-                                <h4>
-                                  Restock: {product.name} —{' '}
-                                  {variant.variant_name}
-                                </h4>
-
-                                <label className="admin-field">
-                                  <span>Jumlah tambahan *</span>
-                                  <input
-                                    type="number"
-                                    min="1"
-                                    step="1"
-                                    value={restockQuantity}
-                                    onChange={(event) =>
-                                      setRestockQuantity(event.target.value)
-                                    }
-                                    required
-                                  />
-                                </label>
-
-                                <label className="admin-field">
-                                  <span>Catatan (opsional)</span>
-                                  <input
-                                    value={restockNote}
-                                    onChange={(event) =>
-                                      setRestockNote(event.target.value)
-                                    }
-                                    placeholder="stok baru dari pemasok"
-                                  />
-                                </label>
-
-                                <div className="admin-form-actions">
-                                  <button
-                                    type="button"
-                                    className="admin-outline-button"
-                                    onClick={() => setRestockTarget(null)}
-                                    disabled={savingRestock}
-                                  >
-                                    Batal
-                                  </button>
-                                  <button
-                                    type="submit"
-                                    className="admin-action-button"
-                                    disabled={savingRestock}
-                                  >
-                                    {savingRestock
-                                      ? 'Memproses...'
-                                      : 'Konfirmasi Restock'}
-                                  </button>
-                                </div>
-                              </form>
-                            )}
-
-                            {editingVariant?.id === variant.id && (
-                              <form
-                                className="admin-restock-form"
-                                onSubmit={handleUpdateVariant}
-                              >
-                                <h4>Edit varian — {product.name}</h4>
-                                <div className="admin-product-form">
-                                  <label className="admin-field">
-                                    <span>Nama varian / motif *</span>
-                                    <input
-                                      value={editVariantName}
-                                      onChange={(event) => setEditVariantName(event.target.value)}
-                                      required
+                              <div className="admin-expand-summary">
+                                <div className="admin-expand-summary-main">
+                                  {variant.variant_image_path ? (
+                                    <img
+                                      className="admin-expand-thumb"
+                                      src={getProductImageUrl(variant.variant_image_path)}
+                                      alt={`Foto ${variant.variant_name}`}
+                                      loading="lazy"
                                     />
-                                  </label>
-                                  <label className="admin-field">
-                                    <span>SKU (opsional)</span>
-                                    <input
-                                      value={editVariantSku}
-                                      onChange={(event) => setEditVariantSku(event.target.value)}
-                                    />
-                                  </label>
-                                  <label className="admin-field">
-                                    <span>Harga (rupiah) *</span>
-                                    <input
-                                      type="number"
-                                      min="0"
-                                      step="1"
-                                      value={editVariantPrice}
-                                      onChange={(event) => setEditVariantPrice(event.target.value)}
-                                      required
-                                    />
-                                  </label>
-                                  <label className="admin-field">
-                                    <span>Batas minimum stok</span>
-                                    <input
-                                      type="number"
-                                      min="0"
-                                      step="1"
-                                      value={editVariantMinimumStock}
-                                      onChange={(event) => setEditVariantMinimumStock(event.target.value)}
-                                      required
-                                    />
-                                  </label>
-                                  <label className="admin-field admin-field-full">
-                                    <span>Ganti foto motif (opsional)</span>
-                                    {editingVariant.variant_image_path ? (
-                                      <img
-                                        className="admin-variant-edit-preview"
-                                        src={getProductImageUrl(editingVariant.variant_image_path)}
-                                        alt={`Foto saat ini: ${editingVariant.variant_name}`}
-                                      />
-                                    ) : (
-                                      <small className="admin-empty-note">Belum ada foto untuk motif ini.</small>
-                                    )}
-                                    <input
-                                      type="file"
-                                      accept="image/jpeg,image/png,image/webp"
-                                      onChange={(event) => setEditVariantImageFile(event.target.files?.[0] ?? null)}
-                                    />
-                                    <small className="admin-empty-note">Kosongkan jika foto saat ini tidak ingin diubah. Foto asli maks. 15 MB dan otomatis diubah ke WebP.</small>
-                                  </label>
-                                  <div className="admin-field-full admin-switch-field">
-                                    <ToggleSwitch
-                                      label="Varian aktif"
-                                      description="Aktifkan agar motif ini dapat dipilih dan dipesan pelanggan."
-                                      checked={editVariantActive}
-                                      onChange={setEditVariantActive}
-                                    />
+                                  ) : null}
+                                  <div className="admin-expand-primary">
+                                    <div className="admin-expand-title-row">
+                                      <span className="admin-expand-title">{variant.variant_name}</span>
+                                      <span className={`admin-expand-pill ${variantPillTone}`}>
+                                        {status}
+                                      </span>
+                                    </div>
+                                    <span className="admin-expand-subtitle">
+                                      Stok: {stock} unit · Min. {threshold}
+                                      {variant.sku ? ` · SKU ${variant.sku}` : ''}
+                                    </span>
+                                  </div>
+                                  <div className="admin-expand-meta">
+                                    <span className="admin-expand-price">
+                                      {formatRupiah(Number(variant.price))}
+                                    </span>
                                   </div>
                                 </div>
-                                <p className="admin-empty-note">
-                                  Jumlah stok tidak diedit di sini agar perubahan stok tetap tercatat di riwayat inventaris. Gunakan Restock untuk menambah stok.
-                                </p>
-                                <div className="admin-form-actions">
-                                  <button
-                                    type="button"
-                                    className="admin-outline-button"
-                                    onClick={() => { setEditingVariant(null); setEditVariantImageFile(null) }}
-                                    disabled={savingVariantEdit}
-                                  >
-                                    Batal
-                                  </button>
-                                  <button
-                                    type="submit"
-                                    className="admin-action-button"
-                                    disabled={savingVariantEdit}
-                                  >
-                                    {savingVariantEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
-                                  </button>
+                                <button
+                                  type="button"
+                                  className="admin-expand-toggle admin-expand-toggle-compact"
+                                  aria-expanded={isVariantExpanded}
+                                  aria-controls={`variant-detail-${variant.id}`}
+                                  onClick={() => setExpandedVariantId((current) => (current === variant.id ? null : variant.id))}
+                                >
+                                  <span>{isVariantExpanded ? 'Tutup' : 'Detail'}</span>
+                                  <svg className="admin-expand-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                    <path d="M5 7.5L10 12.5L15 7.5" />
+                                  </svg>
+                                </button>
+                              </div>
+
+                              <div
+                                id={`variant-detail-${variant.id}`}
+                                className={`admin-expand-panel ${isVariantExpanded ? 'is-open' : ''}`}
+                                aria-hidden={!isVariantExpanded}
+                              >
+                                <div className="admin-expand-panel-inner">
+                                  <div className="admin-expand-body">
+                                    <div className="admin-variant-row">
+                                      <div className="admin-variant-main">
+                                        {variant.variant_image_path ? (
+                                          <img
+                                            className="admin-variant-image-preview"
+                                            src={getProductImageUrl(variant.variant_image_path)}
+                                            alt={`Foto ${variant.variant_name}`}
+                                            loading="lazy"
+                                          />
+                                        ) : null}
+                                        <strong>{variant.variant_name}</strong>
+                                        <span>
+                                          {variant.sku || 'Tanpa SKU'} ·{' '}
+                                          {formatRupiah(Number(variant.price))}
+                                        </span>
+                                      </div>
+
+                                      <div className="admin-variant-stock">
+                                        <strong>{stock}</strong>
+                                        <span>{hasSizeConfiguration ? 'total stok ukuran aktif' : 'stok'} · min. {threshold}</span>
+                                      </div>
+
+                                      <span
+                                        className={`admin-status-pill ${
+                                          status === 'Normal'
+                                            ? 'normal'
+                                            : status === 'Menipis'
+                                              ? 'low'
+                                              : 'inactive'
+                                        }`}
+                                      >
+                                        {status}
+                                      </span>
+
+                                      <div className="admin-variant-actions">
+                                        <button
+                                          type="button"
+                                          className="admin-outline-button"
+                                          onClick={() => startVariantEdit(variant)}
+                                        >
+                                          Edit Varian
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="admin-outline-button"
+                                          disabled={!variant.is_active || (variant.sizes ?? []).length > 0}
+                                          onClick={() => {
+                                            setRestockTarget(variant)
+                                            setRestockQuantity('1')
+                                            setRestockNote('')
+                                            setEditingVariant(null)
+                                            setAddVariantTarget(null)
+                                            setMessage('')
+                                            setPageError('')
+                                          }}
+                                        >
+                                          {(variant.sizes ?? []).length > 0 ? 'Stok per Ukuran' : 'Restock'}
+                                        </button>
+                                      </div>
+                                      {(variant.sizes ?? []).some((size) => size.is_active) && (
+                                        <small className="admin-empty-note">Motif ini memakai stok per ukuran. Total di atas adalah jumlah stok seluruh ukuran aktif.</small>
+                                      )}
+
+                                      <AdminVariantSizes
+                                        variantId={variant.id}
+                                        variantName={variant.variant_name}
+                                        sizes={variant.sizes ?? []}
+                                        legacyStockQuantity={Number(variant.stock_quantity) || 0}
+                                        onChanged={() => setReloadKey((key) => key + 1)}
+                                      />
+
+                                      {restockTarget?.id === variant.id && (
+                                        <form
+                                          className="admin-restock-form"
+                                          onSubmit={handleRestock}
+                                        >
+                                          <h4>
+                                            Restock: {product.name} —{' '}
+                                            {variant.variant_name}
+                                          </h4>
+
+                                          <label className="admin-field">
+                                            <span>Jumlah tambahan *</span>
+                                            <input
+                                              type="number"
+                                              min="1"
+                                              step="1"
+                                              value={restockQuantity}
+                                              onChange={(event) =>
+                                                setRestockQuantity(event.target.value)
+                                              }
+                                              required
+                                            />
+                                          </label>
+
+                                          <label className="admin-field">
+                                            <span>Catatan (opsional)</span>
+                                            <input
+                                              value={restockNote}
+                                              onChange={(event) =>
+                                                setRestockNote(event.target.value)
+                                              }
+                                              placeholder="stok baru dari pemasok"
+                                            />
+                                          </label>
+
+                                          <div className="admin-form-actions">
+                                            <button
+                                              type="button"
+                                              className="admin-outline-button"
+                                              onClick={() => setRestockTarget(null)}
+                                              disabled={savingRestock}
+                                            >
+                                              Batal
+                                            </button>
+                                            <button
+                                              type="submit"
+                                              className="admin-action-button"
+                                              disabled={savingRestock}
+                                            >
+                                              {savingRestock
+                                                ? 'Memproses...'
+                                                : 'Konfirmasi Restock'}
+                                            </button>
+                                          </div>
+                                        </form>
+                                      )}
+
+                                      {editingVariant?.id === variant.id && (
+                                        <form
+                                          className="admin-restock-form"
+                                          onSubmit={handleUpdateVariant}
+                                        >
+                                          <h4>Edit varian — {product.name}</h4>
+                                          <div className="admin-product-form">
+                                            <label className="admin-field">
+                                              <span>Nama varian / motif *</span>
+                                              <input
+                                                value={editVariantName}
+                                                onChange={(event) => setEditVariantName(event.target.value)}
+                                                required
+                                              />
+                                            </label>
+                                            <label className="admin-field">
+                                              <span>SKU (opsional)</span>
+                                              <input
+                                                value={editVariantSku}
+                                                onChange={(event) => setEditVariantSku(event.target.value)}
+                                              />
+                                            </label>
+                                            <label className="admin-field">
+                                              <span>Harga (rupiah) *</span>
+                                              <input
+                                                type="number"
+                                                min="0"
+                                                step="1"
+                                                value={editVariantPrice}
+                                                onChange={(event) => setEditVariantPrice(event.target.value)}
+                                                required
+                                              />
+                                            </label>
+                                            <label className="admin-field">
+                                              <span>Batas minimum stok</span>
+                                              <input
+                                                type="number"
+                                                min="0"
+                                                step="1"
+                                                value={editVariantMinimumStock}
+                                                onChange={(event) => setEditVariantMinimumStock(event.target.value)}
+                                                required
+                                              />
+                                            </label>
+                                            <label className="admin-field admin-field-full">
+                                              <span>Ganti foto motif (opsional)</span>
+                                              {editingVariant.variant_image_path ? (
+                                                <img
+                                                  className="admin-variant-edit-preview"
+                                                  src={getProductImageUrl(editingVariant.variant_image_path)}
+                                                  alt={`Foto saat ini: ${editingVariant.variant_name}`}
+                                                />
+                                              ) : (
+                                                <small className="admin-empty-note">Belum ada foto untuk motif ini.</small>
+                                              )}
+                                              <input
+                                                type="file"
+                                                accept="image/jpeg,image/png,image/webp"
+                                                onChange={(event) => setEditVariantImageFile(event.target.files?.[0] ?? null)}
+                                              />
+                                              <small className="admin-empty-note">Kosongkan jika foto saat ini tidak ingin diubah. Foto asli maks. 15 MB dan otomatis diubah ke WebP.</small>
+                                            </label>
+                                            <div className="admin-field-full admin-switch-field">
+                                              <ToggleSwitch
+                                                label="Varian aktif"
+                                                description="Aktifkan agar motif ini dapat dipilih dan dipesan pelanggan."
+                                                checked={editVariantActive}
+                                                onChange={setEditVariantActive}
+                                              />
+                                            </div>
+                                          </div>
+                                          <p className="admin-empty-note">
+                                            Jumlah stok tidak diedit di sini agar perubahan stok tetap tercatat di riwayat inventaris. Gunakan Restock untuk menambah stok.
+                                          </p>
+                                          <div className="admin-form-actions">
+                                            <button
+                                              type="button"
+                                              className="admin-outline-button"
+                                              onClick={() => { setEditingVariant(null); setEditVariantImageFile(null) }}
+                                              disabled={savingVariantEdit}
+                                            >
+                                              Batal
+                                            </button>
+                                            <button
+                                              type="submit"
+                                              className="admin-action-button"
+                                              disabled={savingVariantEdit}
+                                            >
+                                              {savingVariantEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
+                                            </button>
+                                          </div>
+                                        </form>
+                                      )}
+                                    </div>
+                                  </div>
                                 </div>
-                              </form>
-                            )}
-                          </div>
-                        )
-                      })
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
                     )}
+                        </div>
+                      </div>
+                    </div>
                   </article>
                 )
               })}

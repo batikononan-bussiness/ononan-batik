@@ -8,6 +8,7 @@ import AdminEmptySearchState from '../../components/AdminEmptySearchState'
 import '../../SearchStyles.css'
 import './Admin.css'
 import './AdminReports.css'
+import './AdminExpandDetail.css'
 import '../../AdminSearchFix.css'
 
 type ReportPeriod = 'week' | 'month' | 'year'
@@ -265,6 +266,8 @@ export default function AdminReportsPage() {
   const [customerReviews, setCustomerReviews] = useState<CustomerReview[]>([])
   const [reviewsLoading, setReviewsLoading] = useState(true)
   const [reviewsError, setReviewsError] = useState('')
+  const [expandedReviewId, setExpandedReviewId] = useState<string | null>(null)
+  const [expandedReportOrderId, setExpandedReportOrderId] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -840,28 +843,69 @@ if (!confirmed) return
                   customerReviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / customerReviews.length
                 ).toLocaleString('id-ID', { maximumFractionDigits: 1 })}/5 bintang</span>
               </div>
-              <div className="admin-customer-reviews-list">
-                {customerReviews.map((review) => (
-                  <article className="admin-customer-review-card" key={review.id}>
-                    <div className="admin-customer-review-topline">
-                      <div>
-                        <strong>{review.customer_name || 'Pelanggan'}</strong>
-                        <span className="admin-customer-review-order">Pesanan {review.order_number}</span>
-                        {review.fulfillment_status === 'cancelled' && review.rejection_reason ? (
-                          <span className="admin-customer-review-kind admin-customer-review-kind--report">Laporan · Pesanan ditolak admin</span>
-                        ) : (
-                          <span className="admin-customer-review-kind">Rating / ulasan</span>
-                        )}
+              <div className="admin-expand-list">
+                {customerReviews.map((review) => {
+                  const isExpanded = expandedReviewId === review.id
+                  const isRejectionReport = review.fulfillment_status === 'cancelled' && Boolean(review.rejection_reason)
+                  return (
+                    <article className={`admin-expand-item ${isExpanded ? 'is-open' : ''}`} key={review.id}>
+                      <div className="admin-expand-summary">
+                        <div className="admin-expand-summary-main">
+                          <div className="admin-expand-primary">
+                            <div className="admin-expand-title-row">
+                              <span className="admin-expand-title">{review.customer_name || 'Pelanggan'}</span>
+                              <span className={`admin-expand-pill ${isRejectionReport ? 'rejected' : 'neutral'}`}>
+                                {isRejectionReport ? 'Laporan · Pesanan ditolak admin' : 'Rating / ulasan'}
+                              </span>
+                            </div>
+                            <span className="admin-expand-subtitle">Pesanan {review.order_number}</span>
+                          </div>
+                          <div className="admin-expand-meta">
+                            <span className="admin-expand-rating-badge" aria-label={`Rating ${review.rating} dari 5 bintang`}>
+                              <span aria-hidden="true">★</span>
+                              {review.rating}/5
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="admin-expand-toggle"
+                          aria-expanded={isExpanded}
+                          aria-controls={`report-review-detail-${review.id}`}
+                          onClick={() => setExpandedReviewId((current) => (current === review.id ? null : review.id))}
+                        >
+                          <span>{isExpanded ? 'Tutup Detail' : 'Lihat Detail'}</span>
+                          <svg className="admin-expand-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M5 7.5L10 12.5L15 7.5" />
+                          </svg>
+                        </button>
                       </div>
-                      <time dateTime={review.created_at}>{new Date(review.created_at).toLocaleString('id-ID')}</time>
-                    </div>
-                    <div className="admin-customer-review-rating" aria-label={`Rating ${review.rating} dari 5 bintang`}>
-                      {Array.from({ length: 5 }, (_, index) => <span key={index} className={index < Number(review.rating) ? 'active' : ''}>★</span>)}
-                      <strong>{review.rating}/5</strong>
-                    </div>
-                    <p className="admin-customer-review-text">{review.review_text?.trim() ? review.review_text : 'Pelanggan memberi rating tanpa komentar tertulis.'}</p>
-                  </article>
-                ))}
+
+                      <div
+                        id={`report-review-detail-${review.id}`}
+                        className={`admin-expand-panel ${isExpanded ? 'is-open' : ''}`}
+                        aria-hidden={!isExpanded}
+                      >
+                        <div className="admin-expand-panel-inner">
+                          <div className="admin-expand-body">
+                            <div className="admin-customer-review-topline">
+                              <div>
+                                <strong>{review.customer_name || 'Pelanggan'}</strong>
+                                <span className="admin-customer-review-order">Pesanan {review.order_number}</span>
+                              </div>
+                              <time dateTime={review.created_at}>{new Date(review.created_at).toLocaleString('id-ID')}</time>
+                            </div>
+                            <div className="admin-customer-review-rating" aria-label={`Rating ${review.rating} dari 5 bintang`}>
+                              {Array.from({ length: 5 }, (_, index) => <span key={index} className={index < Number(review.rating) ? 'active' : ''}>★</span>)}
+                              <strong>{review.rating}/5</strong>
+                            </div>
+                            <p className="admin-customer-review-text">{review.review_text?.trim() ? review.review_text : 'Pelanggan memberi rating tanpa komentar tertulis.'}</p>
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  )
+                })}
               </div>
               <p className="admin-report-footnote">Ditampilkan maksimal 50 ulasan terbaru. Muat ulang untuk memeriksa kiriman baru.</p>
             </>
@@ -910,28 +954,121 @@ if (!confirmed) return
               />
             )
           ) : (
-            <div className="admin-report-transactions-scroll">
-              <table className="admin-report-transactions-table">
-                <thead><tr><th>Tanggal</th><th>Nomor Pesanan</th><th>Pelanggan</th><th>Status Pesanan</th><th>Nilai Produk</th><th>Ongkir</th><th>Total</th><th>Status Laporan</th><th>Aksi</th></tr></thead>
-                <tbody>
-                  {recentOrders.map((order) => {
-                    const reportEligible = isReportEligibleOrder(order)
-                    return (
-                      <tr key={order.id} className={reportEligible && order.exclude_from_reports ? 'excluded' : ''}>
-                        <td>{new Date(order.payment_status === 'paid' && order.sales_recognized_at ? order.sales_recognized_at : order.created_at).toLocaleDateString('id-ID')}</td>
-                        <td><strong>{order.order_number}</strong><small>{order.channel === 'online' ? 'Online' : 'Offline'}</small></td>
-                        <td>{order.customer_name}</td>
-                        <td>{order.fulfillment_status === 'cancelled' ? order.rejection_reason ? 'Ditolak' : 'Dibatalkan' : order.payment_status === 'paid' ? 'Lunas' : 'Menunggu konfirmasi'}</td>
-                        <td>{formatRupiah(Number(order.subtotal) || 0)}</td>
-                        <td>{order.shipping_confirmed_at ? formatRupiah(Number(order.shipping_cost) || 0) : 'Belum ditentukan'}</td>
-                        <td>{order.payment_status === 'paid' ? formatRupiah(Number(order.total_amount) || 0) : 'Belum final'}</td>
-                        <td>{!reportEligible ? 'Belum dihitung' : order.exclude_from_reports ? 'Dikecualikan' : 'Masuk laporan'}</td>
-                        <td>{reportEligible ? <button type="button" className={`admin-outline-button ${order.exclude_from_reports ? '' : 'admin-report-exclude-button'}`} onClick={() => void handleToggleReportExclusion(order)} disabled={updatingOrderId === order.id}>{updatingOrderId === order.id ? 'Menyimpan...' : order.exclude_from_reports ? 'Masukkan kembali' : 'Keluarkan'}</button> : <span className="admin-report-ineligible">—</span>}</td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
+            <div className="admin-expand-list">
+              {recentOrders.map((order) => {
+                const reportEligible = isReportEligibleOrder(order)
+                const isExpanded = expandedReportOrderId === order.id
+                const isExcluded = reportEligible && order.exclude_from_reports
+                const statusLabel = order.fulfillment_status === 'cancelled'
+                  ? order.rejection_reason ? 'Ditolak' : 'Dibatalkan'
+                  : order.payment_status === 'paid' ? 'Lunas' : 'Menunggu konfirmasi'
+                const statusTone = order.fulfillment_status === 'cancelled'
+                  ? 'rejected'
+                  : order.payment_status === 'paid' ? 'paid' : 'pending'
+                const displayAmount = order.payment_status === 'paid'
+                  ? formatRupiah(Number(order.total_amount) || 0)
+                  : formatRupiah(Number(order.subtotal) || 0)
+
+                return (
+                  <article
+                    key={order.id}
+                    className={`admin-expand-item ${isExpanded ? 'is-open' : ''} ${isExcluded ? 'is-excluded' : ''}`}
+                  >
+                    <div className="admin-expand-summary">
+                      <div className="admin-expand-summary-main">
+                        <div className="admin-expand-primary">
+                          <div className="admin-expand-title-row">
+                            <span className="admin-expand-title">{order.order_number}</span>
+                            <span className="admin-expand-pill neutral">
+                              {order.channel === 'online' ? 'Online' : 'Offline'}
+                            </span>
+                            <span className={`admin-expand-pill ${statusTone}`}>{statusLabel}</span>
+                            {isExcluded && (
+                              <span className="admin-expand-pill rejected">Dikecualikan</span>
+                            )}
+                          </div>
+                          <span className="admin-expand-subtitle">{order.customer_name}</span>
+                        </div>
+                        <div className="admin-expand-meta">
+                          <span className="admin-expand-price">{displayAmount}</span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="admin-expand-toggle"
+                        aria-expanded={isExpanded}
+                        aria-controls={`report-order-detail-${order.id}`}
+                        onClick={() => setExpandedReportOrderId((current) => (current === order.id ? null : order.id))}
+                      >
+                        <span>{isExpanded ? 'Tutup Detail' : 'Lihat Detail'}</span>
+                        <svg className="admin-expand-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M5 7.5L10 12.5L15 7.5" />
+                        </svg>
+                      </button>
+                    </div>
+
+                    <div
+                      id={`report-order-detail-${order.id}`}
+                      className={`admin-expand-panel ${isExpanded ? 'is-open' : ''}`}
+                      aria-hidden={!isExpanded}
+                    >
+                      <div className="admin-expand-panel-inner">
+                        <div className="admin-expand-body">
+                          <div className="admin-expand-detail-grid">
+                            <div className="admin-expand-detail-field">
+                              <span>Tanggal</span>
+                              <strong>{new Date(order.payment_status === 'paid' && order.sales_recognized_at ? order.sales_recognized_at : order.created_at).toLocaleDateString('id-ID')}</strong>
+                            </div>
+                            <div className="admin-expand-detail-field">
+                              <span>Nomor Pesanan</span>
+                              <strong>{order.order_number}</strong>
+                              <small>{order.channel === 'online' ? 'Online' : 'Offline'}</small>
+                            </div>
+                            <div className="admin-expand-detail-field">
+                              <span>Pelanggan</span>
+                              <strong>{order.customer_name}</strong>
+                            </div>
+                            <div className="admin-expand-detail-field">
+                              <span>Status Pesanan</span>
+                              <strong>{statusLabel}</strong>
+                            </div>
+                            <div className="admin-expand-detail-field">
+                              <span>Nilai Produk</span>
+                              <strong>{formatRupiah(Number(order.subtotal) || 0)}</strong>
+                            </div>
+                            <div className="admin-expand-detail-field">
+                              <span>Ongkir</span>
+                              <strong>{order.shipping_confirmed_at ? formatRupiah(Number(order.shipping_cost) || 0) : 'Belum ditentukan'}</strong>
+                            </div>
+                            <div className="admin-expand-detail-field">
+                              <span>Total</span>
+                              <strong>{order.payment_status === 'paid' ? formatRupiah(Number(order.total_amount) || 0) : 'Belum final'}</strong>
+                            </div>
+                            <div className="admin-expand-detail-field">
+                              <span>Status Laporan</span>
+                              <strong>{!reportEligible ? 'Belum dihitung' : order.exclude_from_reports ? 'Dikecualikan' : 'Masuk laporan'}</strong>
+                            </div>
+                          </div>
+                          <div className="admin-expand-actions">
+                            {reportEligible ? (
+                              <button
+                                type="button"
+                                className={`admin-outline-button ${order.exclude_from_reports ? '' : 'admin-report-exclude-button'}`}
+                                onClick={() => void handleToggleReportExclusion(order)}
+                                disabled={updatingOrderId === order.id}
+                              >
+                                {updatingOrderId === order.id ? 'Menyimpan...' : order.exclude_from_reports ? 'Masukkan kembali' : 'Keluarkan'}
+                              </button>
+                            ) : (
+                              <span className="admin-report-ineligible">Belum memenuhi syarat perhitungan laporan</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                )
+              })}
             </div>
           )}
           <p className="admin-report-footnote">Mengeluarkan transaksi hanya mengubah apakah transaksi dihitung oleh Dashboard dan Laporan. Data transaksi, detail item, pembayaran, dan catatan stok tidak dihapus. Untuk memulihkan cadangan atau menandai transaksi, gunakan Pengaturan.</p>

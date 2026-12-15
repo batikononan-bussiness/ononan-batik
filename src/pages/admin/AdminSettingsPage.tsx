@@ -9,6 +9,7 @@ import AdminSidebar from './AdminSidebar'
 import './Admin.css'
 import './AdminSettings.css'
 import AdminBestSellerSettings from './AdminBestSellerSettings'
+import AdminResetTrashSection from './AdminResetTrashSection'
 import '../../BestSeller.css'
 import { showAppConfirm } from '../../lib/showAppConfirm'
 
@@ -535,6 +536,8 @@ const exportedAt =
             </section>
           </div>
         </div>
+
+        <AdminResetTrashSection canManage={['owner', 'admin'].includes(role)} />
       </section>
     </main>
   )

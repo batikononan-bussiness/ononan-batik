@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabaseClient'
 import './Admin.css'
+import './AdminExpandDetail.css'
 import AdminSidebar from './AdminSidebar'
 import SearchIcon from '../../components/SearchIcon'
 import AdminEmptySearchState from '../../components/AdminEmptySearchState'
@@ -109,6 +110,7 @@ export default function AdminTransactionsPage() {
   const [receipt, setReceipt] = useState<ReceiptData | null>(null)
   const [receiptLoading, setReceiptLoading] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null)
 
   const loadPageData = useCallback(async () => {
     try {
@@ -505,23 +507,98 @@ export default function AdminTransactionsPage() {
               <p>Transaksi yang berhasil disimpan akan muncul di sini. Data asli toko belum perlu dimasukkan sampai kamu siap menguji.</p>
             </div>
           ) : (
-            <div className="admin-table-scroll">
-              <table className="admin-stock-table">
-                <thead><tr><th>Waktu</th><th>Nomor transaksi</th><th>Pelanggan</th><th>Pembayaran</th><th>Total</th><th>Status</th><th>Nota</th></tr></thead>
-                <tbody>
-                  {orders.map((order) => (
-                    <tr key={order.id}>
-                      <td>{dateLabel(order.created_at)}</td>
-                      <td><strong>{order.order_number}</strong></td>
-                      <td>{order.customer_name}<small>{order.customer_phone || 'Tanpa nomor telepon'}</small></td>
-                      <td>{paymentMethodLabel(order.payment_method)}</td>
-                      <td>{rupiah(order.total_amount)}</td>
-                      <td><span className="admin-status-pill normal">{order.payment_status === 'paid' ? 'Lunas' : order.payment_status}</span></td>
-                      <td><button className="admin-outline-button" type="button" onClick={() => void loadReceipt(order.id)} disabled={receiptLoading}>{receiptLoading ? 'Memuat...' : 'Lihat / Cetak Struk'}</button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="admin-expand-list">
+              {orders.map((order) => {
+                const isExpanded = expandedOrderId === order.id
+                return (
+                  <article className={`admin-expand-item ${isExpanded ? 'is-open' : ''}`} key={order.id}>
+                    <div className="admin-expand-summary">
+                      <div className="admin-expand-summary-main">
+                        <div className="admin-expand-primary">
+                          <div className="admin-expand-title-row">
+                            <span className="admin-expand-title">{order.order_number}</span>
+                            <span className="admin-expand-pill normal">
+                              {order.payment_status === 'paid' ? 'Lunas' : order.payment_status}
+                            </span>
+                          </div>
+                          <span className="admin-expand-subtitle">
+                            {order.customer_name} · {paymentMethodLabel(order.payment_method)}
+                          </span>
+                        </div>
+                        <div className="admin-expand-meta">
+                          <span className="admin-expand-price">{rupiah(order.total_amount)}</span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="admin-expand-toggle"
+                        aria-expanded={isExpanded}
+                        aria-controls={`offline-order-detail-${order.id}`}
+                        onClick={() => setExpandedOrderId((current) => (current === order.id ? null : order.id))}
+                      >
+                        <span>{isExpanded ? 'Tutup Detail' : 'Lihat Detail'}</span>
+                        <svg className="admin-expand-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M5 7.5L10 12.5L15 7.5" />
+                        </svg>
+                      </button>
+                    </div>
+
+                    <div
+                      id={`offline-order-detail-${order.id}`}
+                      className={`admin-expand-panel ${isExpanded ? 'is-open' : ''}`}
+                      aria-hidden={!isExpanded}
+                    >
+                      <div className="admin-expand-panel-inner">
+                        <div className="admin-expand-body">
+                          <div className="admin-expand-detail-grid">
+                            <div className="admin-expand-detail-field">
+                              <span>Waktu transaksi</span>
+                              <strong>{dateLabel(order.created_at)}</strong>
+                            </div>
+                            <div className="admin-expand-detail-field">
+                              <span>Nomor transaksi</span>
+                              <strong>{order.order_number}</strong>
+                            </div>
+                            <div className="admin-expand-detail-field">
+                              <span>Pelanggan</span>
+                              <strong>{order.customer_name}</strong>
+                              <small>{order.customer_phone || 'Tanpa nomor telepon'}</small>
+                            </div>
+                            <div className="admin-expand-detail-field">
+                              <span>Pembayaran</span>
+                              <strong>{paymentMethodLabel(order.payment_method)}</strong>
+                            </div>
+                            <div className="admin-expand-detail-field">
+                              <span>Subtotal</span>
+                              <strong>{rupiah(order.subtotal)}</strong>
+                            </div>
+                            <div className="admin-expand-detail-field">
+                              <span>Total</span>
+                              <strong>{rupiah(order.total_amount)}</strong>
+                            </div>
+                            {order.notes && (
+                              <div className="admin-expand-detail-field is-full">
+                                <span>Catatan</span>
+                                <strong>{order.notes}</strong>
+                              </div>
+                            )}
+                          </div>
+                          <div className="admin-expand-actions">
+                            <button
+                              className="admin-outline-button"
+                              type="button"
+                              onClick={() => void loadReceipt(order.id)}
+                              disabled={receiptLoading}
+                            >
+                              {receiptLoading ? 'Memuat...' : 'Lihat / Cetak Struk'}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                )
+              })}
             </div>
           )}
         </section>
