@@ -522,17 +522,101 @@
     background-attachment: scroll;
   }
 
+  /* Floating pill mobile navbar — elevated above hosting watermark (e.g. Netlify badge) */
   .admin-shell .admin-sidebar {
-    background: rgba(33, 21, 14, 0.9);
-    border-top: 1px solid rgba(235, 208, 180, 0.22);
-    backdrop-filter: blur(20px) saturate(150%);
-    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    position: fixed !important;
+    z-index: 9999 !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+    top: auto !important;
+    transform: translateX(-50%) !important;
+    width: min(calc(100% - 24px), 460px) !important;
+    padding: 6px !important;
+    border: 1px solid rgba(235, 206, 174, 0.24) !important;
+    border-radius: 22px !important;
+    background: rgba(33, 21, 14, 0.88) !important;
+    box-shadow:
+      0 16px 38px -8px rgba(15, 8, 4, 0.5),
+      0 4px 14px rgba(15, 8, 4, 0.24),
+      inset 0 1px 0 rgba(255, 244, 232, 0.16) !important;
+    backdrop-filter: blur(22px) saturate(160%) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+  }
+
+  .admin-shell .admin-mobile-tabbar {
+    gap: 4px;
+  }
+
+  .admin-shell .admin-mobile-tab,
+  .admin-shell .admin-mobile-tabbar button {
+    min-height: 48px;
+    padding: 5px 4px;
+    gap: 4px;
+    border-radius: 16px;
+    color: #d7c3ae;
+    font-family: var(--admin-font-sans);
+    transition:
+      color 180ms ease,
+      background-color 180ms ease,
+      box-shadow 180ms ease,
+      transform 160ms ease;
+  }
+
+  .admin-shell .admin-mobile-tab svg,
+  .admin-shell .admin-mobile-tabbar button svg {
+    width: 19px;
+    height: 19px;
+    flex: 0 0 19px;
+  }
+
+  .admin-shell .admin-mobile-tab span {
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  .admin-shell .admin-mobile-tab.active,
+  .admin-shell .admin-mobile-tabbar button.active {
+    background: linear-gradient(135deg, rgba(114, 80, 55, 0.9), rgba(74, 49, 34, 0.94));
+    color: #fffaf4;
+    box-shadow:
+      0 6px 14px -4px rgba(10, 5, 2, 0.42),
+      inset 0 1px 0 rgba(255, 244, 232, 0.24);
+  }
+
+  .admin-shell .admin-mobile-tab:active,
+  .admin-shell .admin-mobile-tabbar button:active {
+    transform: scale(0.96);
   }
 
   .admin-shell .admin-mobile-more-menu {
-    background: rgba(38, 24, 16, 0.92);
-    backdrop-filter: blur(20px) saturate(150%);
-    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    right: 0;
+    bottom: calc(100% + 12px);
+    padding: 8px;
+    border: 1px solid rgba(235, 206, 174, 0.26);
+    border-radius: 18px;
+    background: rgba(33, 21, 14, 0.94);
+    box-shadow:
+      0 16px 38px -8px rgba(10, 5, 2, 0.55),
+      inset 0 1px 0 rgba(255, 244, 232, 0.14);
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+  }
+
+  .admin-shell .admin-mobile-more-menu button {
+    border-radius: 12px;
+    font-family: var(--admin-font-sans);
+  }
+
+  .admin-shell .admin-mobile-more-menu button:hover,
+  .admin-shell .admin-mobile-more-menu button.active {
+    background: rgba(235, 206, 174, 0.16);
+    color: #fffaf4;
+  }
+
+  .admin-shell > .admin-main {
+    padding-bottom: calc(156px + env(safe-area-inset-bottom, 0px));
   }
 }
 
